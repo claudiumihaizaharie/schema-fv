@@ -702,13 +702,16 @@ function ppnum(x){var n=parseFloat(String(x||"").replace(",","."));return isNaN(
 function ppCalc(F){var si=PPS.indexOf(F.ppSol);if(si<0)si=2;var di=PPD.indexOf(F.ppAd);if(di<0)di=2;var psi=PPC[di][si],rm=ppnum(F.ppRm),rc=rm==null?null:rm*psi,nm=ppnum((F.ppNorm||"").replace(/[^0-9,\.]/g,""))||4;return{psi:psi,rm:rm,rc:rc,nm:nm,ok:rc!=null&&rc<nm}}
 function ppStatus(){var e=$("ppst");if(!e)return;var c=ppCalc(D.f);if(c.rc==null){e.textContent="Introdu rezistența măsurată Rm.";e.style.color="";return}
  var r=(Math.round(c.rc*100)/100).toFixed(2).replace(".",",");e.innerHTML=(c.ok?"✅":"⛔")+" Rm "+String(D.f.ppRm).trim()+" Ω × coeficient "+String(c.psi).replace(".",",")+" = <b>"+r+" Ω</b> "+(c.ok?"&lt; "+c.nm+" Ω – priza corespunde.":"≥ "+c.nm+" Ω – priza NU corespunde (buletinul va indica „necorespunzătoare”).");e.style.color=c.ok?"#2e7d32":"#c62828"}
+function ppHead(F){
+ var fi=(F.iStr?"Str. "+eh(F.iStr):"")+(F.iNr?", nr. "+eh(F.iNr):"")+(F.iBl?", bl. "+eh(F.iBl):"")+(F.iAp?", Ap. "+eh(F.iAp):"")+(F.iLoc?", "+eh(F.iLoc):"");
+ var act=String(F.iAct||"");act=act.charAt(0).toUpperCase()+act.slice(1);
+ var hd='<div class="pph"><div class="ppl"><b style="color:#1f6fd0">'+eh((F.iNume||"").toUpperCase())+'</b><br>CUI: '+eh(F.iCnp||"")+(F.iReg?': NR. Inreg. Reg. Comertului: '+eh(F.iReg):"")+'<br>'+fi+'<br>Jud. '+eh(F.iJud||"")+', Romania<br>TEL: '+eh(F.iTel||"")+'<br><span style="color:#1a47b8;text-decoration:underline">'+eh(F.iEmail||"")+'</span></div><div class="ppr">'+(F.logo?'<img src="'+LOGO+'" style="height:15mm"><br>':'')+eh(act)+'</div></div><div class="pphr"></div>';
+ return hd}
 function ppamPages(F){
  var si=PPS.indexOf(F.ppSol);if(si<0)si=2;var di=PPD.indexOf(F.ppAd);if(di<0)di=2;var psi=PPC[di][si],rm=ppnum(F.ppRm),rc=rm==null?null:rm*psi,nm=ppnum((F.ppNorm||"").replace(/[^0-9,\.]/g,""))||4,ok=rc!=null&&rc<nm;
  var same=!!F.lcEq,L=function(k){return same?F["b"+k.slice(1)]:F[k]},lv=function(x){return String(x||"").trim()};
  var adr=[lv(L("lLoc"))?"LOC. "+lv(L("lLoc")).toUpperCase():"",lv(L("lStr"))?"str. "+lv(L("lStr")):"",lv(L("lNr"))?"NR. "+lv(L("lNr")):"",lv(L("lJud"))?"JUD. "+lv(L("lJud")):""].filter(Boolean).join(", ");
- var fi=(F.iStr?"Str. "+eh(F.iStr):"")+(F.iNr?", nr. "+eh(F.iNr):"")+(F.iBl?", bl. "+eh(F.iBl):"")+(F.iAp?", Ap. "+eh(F.iAp):"")+(F.iLoc?", "+eh(F.iLoc):"");
- var act=String(F.iAct||"");act=act.charAt(0).toUpperCase()+act.slice(1);
- var hd='<div class="pph"><div class="ppl"><b style="color:#1f6fd0">'+eh((F.iNume||"").toUpperCase())+'</b><br>CUI: '+eh(F.iCnp||"")+(F.iReg?': NR. Inreg. Reg. Comertului: '+eh(F.iReg):"")+'<br>'+fi+'<br>Jud. '+eh(F.iJud||"")+', Romania<br>TEL: '+eh(F.iTel||"")+'<br><span style="color:#1a47b8;text-decoration:underline">'+eh(F.iEmail||"")+'</span></div><div class="ppr">'+(F.logo?'<img src="'+LOGO+'" style="height:15mm"><br>':'')+eh(act)+'</div></div><div class="pphr"></div>';
+ var hd=ppHead(F);
  var dd=String(F.ppDatE||F.ppData||"").split(/[\.\/\-]/),dz=dd[0]||"....",dl=dd[1]||"....",da=dd[2]||"........";
  var v=function(x,n){return lv(x)?eh(x):new Array(n||8).join(".")};
  var cell=function(r,c){var t=String(PPC[r][c]).replace(".",","),on=(r==di&&c==si);return '<td>'+(on?'<span class="'+(F.ppMark=="ul"?"ppu":"ppc")+'">'+t+'</span>':t)+'</td>'};
@@ -741,7 +744,7 @@ function reglajPages(F,C){
  var firm=eh(F.iNume||"")+' cu sediul in judetul '+eh(F.iJud||"")+', Mun. '+eh(F.iLoc||"")+', str. '+eh(F.iStr||"")+', nr. '+eh(F.iNr||"")+(F.iBl?', bl. '+eh(F.iBl):"")+(F.iEt?', et. '+eh(F.iEt):"")+(F.iAp?', ap. '+eh(F.iAp):"");
  var ben=v(F.ben,20),R=function(k,u){return (String(F[k]||"").trim()?eh(F[k])+u:"........")};
  var row=function(a,b,c){return '<tr><td>'+a+'</td><td class="pc">'+b+'</td><td class="pc">'+c+'</td></tr>'},row2=function(a,b){return '<tr><td>'+a+'</td><td colspan="2" class="pc">'+b+'</td></tr>'};
- var p1='<section class="dpage dpp dprg"><div class="pptt" style="margin-top:10mm">BULETIN REGLAJ nr. '+v(F.rgNr,5)+' &nbsp;Data '+v(F.rgData,11)+'</div>'
+ var p1='<section class="dpage dpp dprg">'+ppHead(F)+'<div class="pptt" style="margin-top:2mm">BULETIN REGLAJ nr. '+v(F.rgNr,5)+' &nbsp;Data '+v(F.rgData,11)+'</div>'
  +'<p>Beneficiar <b>'+ben+'</b>, cu sediul in '+seat("b")+', CEF '+pp+' kW/Ucef(v)'+(bat?' si acumulatorul '+bm:'')+'. Noi, firma '+firm+', declaram ca '+(many?'Invertoarele ':'Invertorul ')+invT+(bat?' si acumulatorul '+bm:'')+' au fost programate conform valorilor de protectie prezentate mai jos in tabelul reglajelor, cu functiile de protectie active si implementate in unitatea de productie fotovoltaica executata la adresa mai sus mentionata, conform Ordinului ANRE nr. 132/2020.</p>'
  +'<table class="ppt"><tr><td style="width:52%"><b>PROTECTIE</b></td><td class="pc"><b>Valoare Setata</b></td><td class="pc"><b>Timp (sec)</b></td></tr>'
  +row("Functia protectie tensiune maximala treapta I",R("rgUmax","V"),R("rgUmaxT",""))+row("Functia protectie tensiune minimala Treapta II",R("rgUmin","V"),R("rgUminT",""))
