@@ -613,11 +613,11 @@ function pdfRec(file,cb){pdfLib(function(ok){if(!ok)return cb(null,null,"PDF ind
 function addFiles(cat,files){ensurePid();var list=[].slice.call(files),i=0,bad=[];
  function next(){if(i>=list.length){FMSG=bad.length?"Nu am putut încărca: "+bad.join(", "):"";renderDForm();drawDocs();return}
   var f=list[i++];FMSG="Se procesează "+f.name+" ("+i+"/"+list.length+")…";var m=document.getElementById("fmsg");if(m)m.textContent=FMSG;
-  var isP=/pdf/i.test(f.type)||/\.pdf$/i.test(f.name),fin=function(pages,th,err,txt){if(!pages||!pages.length){bad.push(f.name+(err?" ("+err+")":""))}else{var rec={txt:(txt||"").replace(/[ \t]+/g," ").slice(0,30000),id:"f"+Date.now().toString(36)+Math.random().toString(36).slice(2,5),pid:D.f.pid,cat:cat,name:f.name,cap:"",o:Date.now()+i,pages:pages,th:th};ALLF.push(rec);fPut(rec);if(isP&&(cat=="atr"||cat=="fact")){if(rec.txt.replace(/\s/g,"").length>40){EXR[rec.id]=parseAct(rec.txt)}else EXR[rec.id]={scan:1,v:{}}}}next()};
+  var isP=/pdf/i.test(f.type)||/\.pdf$/i.test(f.name),fin=function(pages,th,err,txt){if(!pages||!pages.length){bad.push(f.name+(err?" ("+err+")":""))}else{var rec={txt:(txt||"").replace(/[ \t]+/g," ").slice(0,30000),id:"f"+Date.now().toString(36)+Math.random().toString(36).slice(2,5),pid:D.f.pid,cat:cat,name:f.name,cap:"",o:Date.now()+i,pages:pages,th:th};ALLF.push(rec);fPut(rec);if(isP&&/^(cui|cert|bul_prop|bul_adm|atr|fact)$/.test(cat)){if(rec.txt.replace(/\s/g,"").length>40){EXR[rec.id]=parseAct(rec.txt,cat)}else EXR[rec.id]={scan:1,v:{}}}else if(!isP&&/^(cui|cert|bul_prop|bul_adm|atr|fact)$/.test(cat))EXR[rec.id]={scan:1,v:{}}}next()};
   if(isP)pdfRec(f,fin);else imgRec(f,function(p,t){fin(p,t)})}
  next()}
 var EXR={};
-var EXL={pod:"Cod loc de consum (NLC / POD)",atrNr:"ATR nr. / data",lCf:"Nr. CF",lCad:"Nr. cadastral",cAprAbs:"Putere absorbită aprobată (kW)",cAprEv:"Putere evacuată aprobată (kW)",ben:"Beneficiar",lJud:"LOC DE CONSUM – județ",lLoc:"LOC DE CONSUM – localitate",lStr:"LOC DE CONSUM – strada",lNr:"LOC DE CONSUM – nr.",lBl:"LOC DE CONSUM – bl.",lSc:"LOC DE CONSUM – sc.",lEt:"LOC DE CONSUM – et.",lAp:"LOC DE CONSUM – ap.",bJud:"Beneficiar (domiciliu/sediu) – județ",bLoc:"Beneficiar – localitate",bStr:"Beneficiar – strada",bNr:"Beneficiar – nr.",bBl:"Beneficiar – bl.",bSc:"Beneficiar – sc.",bEt:"Beneficiar – et.",bAp:"Beneficiar – ap."};
+var EXL={pod:"Cod loc de consum (NLC / POD)",atrNr:"ATR nr. / data",lCf:"Nr. CF",lCad:"Nr. cadastral",cAprAbs:"Putere absorbită aprobată (kW)",cAprEv:"Putere evacuată aprobată (kW)",ben:"Beneficiar",lJud:"LOC DE CONSUM – județ",lLoc:"LOC DE CONSUM – localitate",lStr:"LOC DE CONSUM – strada",lNr:"LOC DE CONSUM – nr.",lBl:"LOC DE CONSUM – bl.",lSc:"LOC DE CONSUM – sc.",lEt:"LOC DE CONSUM – et.",lAp:"LOC DE CONSUM – ap.",bCui:"Beneficiar – CUI",bReg:"Beneficiar – nr. reg. comerțului",bCnp:"Beneficiar – CNP",bJud:"Beneficiar (domiciliu/sediu) – județ",bLoc:"Beneficiar – localitate",bStr:"Beneficiar – strada",bNr:"Beneficiar – nr.",bBl:"Beneficiar – bl.",bSc:"Beneficiar – sc.",bEt:"Beneficiar – et.",bAp:"Beneficiar – ap."};
 function parseAddr(a){var o={},m;a=" "+a.replace(/\s+/g," ")+" ";
  if(m=a.match(/\bjud(?:et(?:ul)?|\.)?\s+([A-Za-zăâîșțĂÂÎȘȚ\- ]+?)(?=\s*[,;]|\s+(?:mun|ora|com|sat|loc|str|sector|nr)\b|\s*$)/i))o.Jud=m[1].trim();
  if(m=a.match(/\b(?:mun(?:icipiul)?\.?|ora[sș](?:ul)?\.?|com(?:una)?\.?|sat(?:ul)?\.?|loc(?:alitatea)?\.?)\s+([A-Za-zăâîșțĂÂÎȘȚ\-]+(?: [A-ZĂÂÎȘȚ][A-Za-zăâîșț\-]+)*)(?=\s*[,;]|\s+(?:str|jud|nr|bl|sc|et|ap)\b|\s*$)/i))o.Loc=m[1].trim();
@@ -630,20 +630,29 @@ function parseAddr(a){var o={},m;a=" "+a.replace(/\s+/g," ")+" ";
  if(m=a.match(/\bap(?:art(?:ament)?)?\.?\s*([0-9]+[A-Za-z]?)/i))o.Ap=m[1];
  return o}
 function findAddr(t,re){var L=t.split("\n");for(var i=0;i<L.length;i++){var m=L[i].match(re);if(!m)continue;var a=L[i].slice(m.index+m[0].length).replace(/^[\s:\-]+/,"");if(a.length<25&&L[i+1])a+=" "+L[i+1];if(a.length<40&&L[i+2])a+=" "+L[i+2];var o=parseAddr(a);if(o.Str||o.Loc)return {o:o,raw:a.trim().slice(0,160)}}return null}
-function parseAct(t){var v={},m,T=t.replace(/\s+/g," ");
+function findName(t){var L=t.split("\n"),re=/(?:denumire(?:\s+(?:firma|societate))?|nume\s*(?:si|și)?\s*prenume|nume\s+client|titular(?:\s+contract)?|client|beneficiar|solicitant|utilizator)\s*[:\-]\s*/i;
+ for(var i=0;i<L.length;i++){var m=L[i].match(re);if(!m)continue;var a=L[i].slice(m.index+m[0].length).trim();if(a.length<3&&L[i+1])a=L[i+1].trim();
+  a=a.split(/\s{2,}|,/)[0].replace(/\s+(?:CUI|CIF|C\.I\.F|CNP|cod\s+fiscal|nr\.|adresa|str\.|jud\.?|domiciliat|cu\s+(?:domiciliul|sediul))\b.*$/i,"").trim();
+  if(a.length>=3&&a.length<=80&&/[A-Za-zĂÂÎȘȚăâîșț]{3}/.test(a)&&!/^\d+$/.test(a))return a}return null}
+function parseAct(t,cat){var v={},m,T=t.replace(/\s+/g," ");
  if(m=T.match(/RO\s?\d{3}\s?E\s?\d{6,}[A-Z0-9]*/i))v.pod=m[0].replace(/\s/g,"").toUpperCase();
  if(m=T.match(/aviz\s+tehnic\s+de\s+racordare[^0-9]{0,40}nr\.?\s*([A-Za-z0-9\/\-\.]+)\s*(?:din|\/|din data de)?\s*(\d{1,2}[\.\/]\d{1,2}[\.\/]\d{4})?/i))v.atrNr=(m[1]+(m[2]?" / "+m[2]:"")).trim();
  if(m=T.match(/(?:nr\.?\s*)?(?:C\.?F\.?|carte\s+funciara)\s*(?:nr\.?)?\s*[:\-]?\s*(\d{3,})/i))v.lCf=m[1];
  if(m=T.match(/cadastral\s*(?:nr\.?)?\s*[:\-]?\s*([0-9][0-9A-Za-z\.\-\/]*)/i))v.lCad=m[1].replace(/[\.\-\/]+$/,"");
  if(m=T.match(/putere[a]?\s+(?:maxim[aă]\s+)?(?:simultan[aă]?\s+)?(?:aprobat[aă]\s+)?absorbit[aă][^0-9]{0,70}?([\d]+[\.,]?\d*)\s*kW/i))v.cAprAbs=m[1].replace(",",".");
  if(m=T.match(/putere[a]?\s+(?:maxim[aă]\s+)?(?:simultan[aă]?\s+)?(?:aprobat[aă]\s+)?evacuat[aă][^0-9]{0,70}?([\d]+[\.,]?\d*)\s*kW/i))v.cAprEv=m[1].replace(",",".");
- if(m=T.match(/(?:utilizator|beneficiar|solicitant|client)\s*[:\-]?\s*([A-ZĂÂÎȘȚŞŢ][A-Za-zĂÂÎȘȚŞŢăâîșțşţ\.\- ]{3,60}?)(?=\s*(?:,|cu\s+(?:domiciliul|sediul)|CNP|CUI|adresa|loc))/i))v.ben=m[1].trim();
- var al=findAddr(t,/(?:adresa\s+(?:locului\s+de\s+consum(?:\s+si\s+de\s+producere)?|loc(?:ului)?\s+de\s+consum|de\s+consum|punctului\s+de\s+m[aă]surare|obiectivului)|loc(?:ul)?\s+de\s+consum(?:\s+situat)?(?:\s+(?:in|la))?|obiectiv(?:ul)?\s+situat\s+(?:in|la))/i),ab=findAddr(t,/(?:domiciliul|sediul(?:\s+social)?|adresa\s+(?:beneficiar(?:ului)?|client(?:ului)?|utilizator(?:ului)?))/i),raw={};
+ if(false&&(m=T.match(/(?:utilizator|beneficiar|solicitant|client)\s*[:\-]?\s*([A-ZĂÂÎȘȚŞŢ][A-Za-zĂÂÎȘȚŞŢăâîșțşţ\.\- ]{3,60}?)(?=\s*(?:,|cu\s+(?:domiciliul|sediul)|CNP|CUI|adresa|loc))/i)))v.ben=m[1].trim();
+ var al=findAddr(t,/(?:adresa\s+(?:locului\s+de\s+consum(?:\s+si\s+de\s+producere)?|loc(?:ului)?\s+de\s+consum|de\s+consum|punctului\s+de\s+m[aă]surare|obiectivului)|loc(?:ul)?\s+de\s+consum(?:\s+situat)?(?:\s+(?:in|la))?|obiectiv(?:ul)?\s+situat\s+(?:in|la))/i),ab=(cat=="fact")?null:findAddr(t,/(?:domiciliul|sediul(?:\s+social)?|adresa\s+(?:beneficiar(?:ului)?|client(?:ului)?|utilizator(?:ului)?))/i),raw={};
+ var nm=findName(t);if(nm)v.ben=nm;
+ var idc=/^(cui|cert|bul_prop|bul_adm)$/.test(cat||"");
+ if(idc){if(m=T.match(/(?:cod\s+unic\s+de\s+[iî]nregistrare|C\.?U\.?I\.?|C\.?I\.?F\.?|cod\s+fiscal)\s*[:\-]?\s*((?:RO\s?)?\d{2,10})/i))v.bCui=m[1].replace(/\s/g,"");
+  if(m=T.match(/\b([JFC]\s?\d{1,2}\s?\/\s?\d{1,6}\s?\/\s?\d{4})\b/))v.bReg=m[1].replace(/\s/g,"");
+  if(cat=="bul_prop"||cat=="bul_adm"){if(m=T.match(/\b([1-8]\d{12})\b/))v[cat=="bul_prop"?"bCnp":"iCnp0"]=m[1];delete v.iCnp0}}
  if(al){Object.keys(al.o).forEach(function(k){v["l"+k]=al.o[k]});raw.l=al.raw}
  if(ab){Object.keys(ab.o).forEach(function(k){v["b"+k]=ab.o[k]});raw.b=ab.raw}
  return {v:v,t:t,raw:raw}}
 function exBox(r){var x=EXR[r.id];if(!x)return"";
- if(x.scan)return '<div class="fex">PDF scanat (fără text): nu pot citi datele automat. Completează manual câmpurile de mai jos (Loc de consum, Tip dosar) cu actul alături.</div>';
+ if(x.scan)return '<div class="fex">Poză sau PDF scanat (fără text): nu pot citi datele automat – citirea din poze cere OCR, un pas separat. Completează manual câmpurile de mai jos (Loc de consum, Tip dosar) cu actul alături.</div>';
  var k=Object.keys(x.v),h='<div class="fex"><b>Date găsite în act</b> – verifică înainte să aplici:';
  if(!k.length)h+='<div>Nu am recunoscut nimic. Completează manual sau vezi textul citit.</div>';
  else{h+='<ul>';k.forEach(function(q){h+='<li>'+EXL[q]+': <b>'+eh(x.v[q])+'</b></li>'});h+='</ul>'+(x.raw&&x.raw.l?'<div class="note">Adresa locului de consum, așa cum apare în act: <b>'+eh(x.raw.l)+'</b></div>':'')+'<div class="note">Adresa locului de consum se completează separat de cea a beneficiarului; verifică-o cu actul alături.</div><button class="s sm" data-fa="ap" data-id="'+r.id+'">Aplică în formular</button> '}
@@ -667,7 +676,7 @@ function filePages(id){var isA=id=="acte",recs=myF(function(r){return isA?CATS[c
  df.addEventListener("click",function(e){var b=e.target.closest("[data-fa]");if(!b)return;var a=b.dataset.fa,id=b.dataset.id,r=ALLF.filter(function(x){return x.id==id})[0];if(!r)return;
   if(a=="x"){if(!confirm("Ștergi fișierul „"+r.name+"”?"))return;ALLF=ALLF.filter(function(x){return x.id!=id});fDel(id);renderDForm();drawDocs()}
   else if(a=="up"||a=="dn"){var l=myF(function(x){return x.cat==r.cat}),i=l.indexOf(r),j=a=="up"?i-1:i+1;if(j<0||j>=l.length)return;var o=l[j].o;l[j].o=r.o;r.o=o;fPut(r);fPut(l[j]);renderDForm();drawDocs()}
-  else if(a=="ex"){EXR[id]=parseAct(r.txt||"");renderDForm()}
+  else if(a=="ex"){EXR[id]=parseAct(r.txt||"",r.cat);renderDForm()}
   else if(a=="xx"){delete EXR[id];renderDForm()}
   else if(a=="tx"){EXR[id].show=!EXR[id].show;renderDForm()}
   else if(a=="ap"){var v=EXR[id].v;Object.keys(v).forEach(function(q){D.f[q]=v[q]});if(Object.keys(v).some(function(q){return /^l(Jud|Loc|Str)$/.test(q)}))D.f.lcEq=false;save();delete EXR[id];renderDForm();drawDocs()}
