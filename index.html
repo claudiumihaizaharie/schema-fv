@@ -640,6 +640,25 @@ function parseCerAddr(T){var m=T.match(/amplasat\s+in\s+(.*?)\s+avand\s+codul/i)
  if(q=g.match(/etaj\s+([^,]+),/i))o.Et=cl(q[1]);
  if(q=g.match(/apartament\s+([^,]+),/i))o.Ap=cl(q[1]);
  Object.keys(o).forEach(function(k){if(!o[k])delete o[k]});return o}
+function parseCerEq(t){var L=String(t||"").split("\n"),pan=[],inv=[],sto=[],sec="",N=function(x){return parseFloat(roNum(x))};
+ for(var i=0;i<L.length;i++){var l=L[i].trim(),m;
+  if(/^-\s*module generatoare/i.test(l))sec="p";else if(/^-\s*invertoare\b/i.test(l))sec="i";else if(/^-\s*instalatie de stocare/i.test(l))sec="s";else if(/^-\s*servicii interne|^-\s*mijloace/i.test(l))sec="";
+  if(sec=="p"&&(m=l.match(/^(\d+)\s+(\d+)\s+(.+?)\s+(\d[\.,]\d+)\s+[\d\.,]+\s+[\d\.,]+\s+(?:-|[\d\.,]+)\s+[\d\.,]+\s+-$/))){var md=m[3],nx=(L[i+1]||"").trim();if(/^-?\s?\d+\s?W[p]?$/i.test(nx)){md+=nx.replace(/\s/g,"");i++}pan.push({c:+m[2],wp:Math.round(N(m[4])*1000),model:md})}
+  else if(sec=="i"&&(m=l.match(/^(\d+)\s+(\d+)\s+(.+?)\s+(0[\.,]\d+|\d)\s+([\d\.,]+)\s+(?:-|[\d\.,]+)\s+[\d\.,]+\s+[\d\.,]+\s+-$/))){var md2=m[3],nx2=(L[i+1]||"").trim();if(nx2&&!/^Total|^\d/i.test(nx2)&&nx2.split(/\s+/).length<=2){md2+=" "+nx2;i++}var w=md2.split(/\s+/);if(w.length>1&&w[0].toLowerCase()==w[1].toLowerCase())w.splice(1,1);inv.push({c:+m[2],p:N(m[5]),model:w.join(" ")})}
+  else if(sec=="s"&&(m=l.match(/^\d+\s+([^\d\s-][^\d]*?)\s+([\d\.,]+)\s+([\d\.,]+)\s+([\d\.,]+)\s+([\d\.,]+)/)))sto.push(l)}
+ return{pan:pan,inv:inv,sto:sto}}
+function eqLines(eq){return{p:eq.pan.map(function(x){return x.c+" × "+x.wp+" Wp "+x.model}).join("\n"),i:eq.inv.map(function(x){return x.c+" × "+String(x.p).replace(".",",")+" kW "+x.model}).join("\n")}}
+function applyEq(id,rep){var tp=document.querySelector('[data-eqp="'+id+'"]'),ti=document.querySelector('[data-eqi="'+id+'"]');if(!tp||!ti)return;var P=[],I=[],m;
+ tp.value.split("\n").forEach(function(l){if(m=l.trim().match(/^(\d+)\s*[x×]\s*([\d\.,]+)\s*(?:Wp|W)?\s*(.*)$/i))P.push({c:+m[1],wp:pf(m[2],0),model:m[3].trim()})});
+ ti.value.split("\n").forEach(function(l){if(m=l.trim().match(/^(\d+)\s*[x×]\s*([\d\.,]+)\s*kW\s*(.*)$/i))I.push({c:+m[1],p:pf(m[2],0),model:m[3].trim()})});
+ var iv=[];I.forEach(function(x){for(var k=0;k<x.c;k++)iv.push({name:x.model,p:String(x.p).replace(".",","),ib:"",pcc:"1",tac:"1",bat:false,st:"ex",groups:[]})});
+ if(!iv.length||!P.length){FMSG="Completează cel puțin o linie de panouri și una de invertoare (format: 4 × 100 kW Model).";renderDForm();return}
+ var G=function(x,k){return{n:"1",m:String(k),wp:String(x.wp).replace(".",","),model:x.model,cab:""}};
+ if(P.length==iv.length){P.forEach(function(x,j){iv[j].groups.push(G(x,x.c))})}
+ else{var dc=0,ac=0;P.forEach(function(x){dc+=x.c*x.wp/1000});iv.forEach(function(x){ac+=pf(x.p,0)});var ra=dc/ac,rem=P.map(function(x){return x.c}),r=0;
+  iv.forEach(function(v,j){var tg=pf(v.p,0)*ra;while(r<P.length&&(j==iv.length-1||tg>0.2)){var k=j==iv.length-1?rem[r]:Math.min(rem[r],Math.max(1,Math.round(tg*1000/P[r].wp)));if(k<=0){r++;continue}v.groups.push(G(P[r],k));rem[r]-=k;tg-=k*P[r].wp/1000;if(rem[r]<=0)r++}})}
+ iv.forEach(function(v){if(!v.groups.length)v.groups.push({n:"0",m:"0",wp:"",model:"",cab:""})});
+ D.inv=rep?iv:iv.concat(D.inv);save();renderForm();draw();FMSG=iv.length+" invertoare EXISTENTE adăugate în schemă ("+(rep?"au înlocuit invertoarele de până acum":"înaintea celor existente în schemă")+"). Verifică-le în secțiunea Invertoare.";renderDForm()}
 function parseAddr(a){var o={},m;a=" "+a.replace(/\s+/g," ")+" ";
  if(m=a.match(/\bjud(?:et(?:ul)?|\.)?\s+([A-Za-zăâîșțĂÂÎȘȚ\- ]+?)(?=\s*[,;]|\s+(?:mun|ora|com|sat|loc|str|sector|nr)\b|\s*$)/i))o.Jud=m[1].trim();
  if(m=a.match(/\b(?:mun(?:icipiul)?\.?|ora[sș](?:ul)?\.?|com(?:una)?\.?|sat(?:ul)?\.?|loc(?:alitatea)?\.?)\s+([A-Za-zăâîșțĂÂÎȘȚ\-]+(?: [A-ZĂÂÎȘȚ][A-Za-zăâîșț\-]+)*)(?=\s*[,;]|\s+(?:str|jud|nr|bl|sc|et|ap)\b|\s*$)/i))o.Loc=m[1].trim();
@@ -677,12 +696,13 @@ function parseAct(t,cat){var v={},m,T=t.replace(/\s+/g," ");
  if(cA&&Object.keys(cA).length>1){al={o:cA,raw:"CER: "+Object.keys(cA).map(function(k){return cA[k]}).join(", ")}}
  if(al){Object.keys(al.o).forEach(function(k){v["l"+k]=al.o[k]});raw.l=al.raw}
  if(ab){Object.keys(ab.o).forEach(function(k){v["b"+k]=ab.o[k]});raw.b=ab.raw}
- return {v:v,t:t,raw:raw}}
+ return {v:v,t:t,raw:raw,eq:parseCerEq(t)}}
 function exBox(r){var x=EXR[r.id];if(!x)return"";
  if(x.scan)return '<div class="fex">Poză sau PDF scanat (fără text): nu pot citi datele automat – citirea din poze cere OCR, un pas separat. Completează manual câmpurile de mai jos (Loc de consum, Tip dosar) cu actul alături.</div>';
  var k=Object.keys(x.v),h='<div class="fex"><b>Date găsite în act</b> – verifică înainte să aplici:';
- if(!k.length)h+='<div>Nu am recunoscut nimic. Completează manual sau vezi textul citit.</div>';
- else{h+='<ul>';k.forEach(function(q){h+='<li>'+EXL[q]+': <b>'+eh(x.v[q])+'</b></li>'});h+='</ul>'+(x.raw&&x.raw.l?'<div class="note">Adresa locului de consum, așa cum apare în act: <b>'+eh(x.raw.l)+'</b></div>':'')+'<div class="note">Adresa locului de consum se completează separat de cea a beneficiarului; verifică-o cu actul alături.</div><button class="s sm" data-fa="ap" data-id="'+r.id+'">Aplică în formular</button> '}
+ var eqh="";if(x.eq&&(x.eq.pan.length||x.eq.inv.length)){var ql=eqLines(x.eq);eqh='<div class="fcat" style="margin-top:6px"><b>Echipamente existente citite din act</b> <span class="note">(corectează dacă e cazul, o linie = un tip)</span><label>Panouri: număr × Wp model</label><textarea data-eqp="'+r.id+'" style="height:70px">'+eh(ql.p)+'</textarea><label>Invertoare: număr × kW model</label><textarea data-eqi="'+r.id+'" style="height:50px">'+eh(ql.i)+'</textarea>'+(x.eq.sto.length?'<div class="note">Act cu instalație de stocare ('+x.eq.sto.length+' rând/uri): bateriile existente se completează manual în secțiunea Baterie.</div>':'')+'<button class="s sm" data-fa="eqa" data-id="'+r.id+'">Adaugă în schemă ca EXISTENT</button> <button class="s sm" data-fa="eqr" data-id="'+r.id+'">Înlocuiește invertoarele din schemă</button><div class="note">Panourile sunt puse câte un grup per invertor (module = număr din act); distribuția pe string-uri o poți corecta după aceea în schemă.</div></div>'}
+ if(!k.length)h+='<div>Nu am recunoscut nimic. Completează manual sau vezi textul citit.</div>'+eqh;
+ else{h+='<ul>';k.forEach(function(q){h+='<li>'+EXL[q]+': <b>'+eh(x.v[q])+'</b></li>'});h+='</ul>'+(x.raw&&x.raw.l?'<div class="note">Adresa locului de consum, așa cum apare în act: <b>'+eh(x.raw.l)+'</b></div>':'')+'<div class="note">Adresa locului de consum se completează separat de cea a beneficiarului; verifică-o cu actul alături.</div><button class="s sm" data-fa="ap" data-id="'+r.id+'">Aplică în formular</button> '+eqh}
  return h+'<button class="s sm" data-fa="tx" data-id="'+r.id+'">Text citit</button><button class="s sm" data-fa="xx" data-id="'+r.id+'">Închide</button>'+(x.show?'<textarea readonly style="display:block;height:140px">'+eh((r.txt||"").slice(0,4000))+'</textarea>':"")+'</div>'}
 function stampRec(sl){var id=sl=="p"?"sig":sl=="m"?"sig2":"stamp";return ALLF.filter(function(r){return r.pid=="_g"&&r.id==id})[0]}
 function stampMode(id){var v=D.f["st_"+id];if(v===undefined||v===true)return"fp";if(v===false)return"";return v}
@@ -716,6 +736,7 @@ function filePages(id){var isA=id=="acte"||id=="tehn",ty=id=="tehn"?"t":id=="act
   else if(a=="up"||a=="dn"){var l=myF(function(x){return x.cat==r.cat}),i=l.indexOf(r),j=a=="up"?i-1:i+1;if(j<0||j>=l.length)return;var o=l[j].o;l[j].o=r.o;r.o=o;fPut(r);fPut(l[j]);renderDForm();drawDocs()}
   else if(a=="ex"){EXR[id]=parseAct(r.txt||"",r.cat);renderDForm()}
   else if(a=="xx"){delete EXR[id];renderDForm()}
+  else if(a=="eqa"||a=="eqr"){applyEq(id,a=="eqr")}
   else if(a=="tx"){EXR[id].show=!EXR[id].show;renderDForm()}
   else if(a=="ap"){var v=EXR[id].v;Object.keys(v).forEach(function(q){D.f[q]=v[q]});if(Object.keys(v).some(function(q){return /^l(Jud|Loc|Str)$/.test(q)}))D.f.lcEq=false;save();delete EXR[id];renderDForm();drawDocs()}
   else if(a=="lb"){var lb=$("lb");lb.innerHTML='<img src="'+r.pages[0]+'">';lb.style.display="flex"}});
