@@ -619,7 +619,7 @@ function imgRec(file,cb){loadImg(file,function(im,u){if(!im)return cb(null);var 
 function pdfLib(cb){if(window.pdfjsLib)return cb(true);var s=document.createElement("script");s.src="pdf.min.js";s.onload=function(){try{pdfjsLib.GlobalWorkerOptions.workerSrc="pdf.worker.min.js"}catch(e){}cb(!!window.pdfjsLib)};s.onerror=function(){cb(false)};document.head.appendChild(s)}
 function pdfRec(file,cb){pdfLib(function(ok){if(!ok)return cb(null,null,"PDF indisponibil (fără internet la prima folosire)");file.arrayBuffer().then(function(buf){return pdfjsLib.getDocument({data:buf}).promise}).then(function(doc){var pages=[],th=null,txt="",n=Math.min(doc.numPages,40);
  (function nx(i){if(i>n)return cb(pages,th,undefined,txt);doc.getPage(i).then(function(pg){var v0=pg.getViewport({scale:1}),sc=1700/Math.max(v0.width,v0.height),v=pg.getViewport({scale:sc}),c=document.createElement("canvas");c.width=Math.round(v.width);c.height=Math.round(v.height);var x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);
-  pg.getTextContent().then(function(tc){tc.items.forEach(function(it){txt+=it.str+(it.hasEOL?"\n":" ")});txt+="\n"}).catch(function(){}).then(function(){return pg.render({canvasContext:x,viewport:v}).promise}).then(function(){pages.push(c.toDataURL("image/jpeg",.82));if(i==1)th=shrink(c,c.width,c.height,220,.7);nx(i+1)})})})(1)}).catch(function(){cb(null,null,"PDF nu a putut fi citit")})})}
+  pg.getTextContent().then(function(tc){txt+=tcText(tc.items)+"\n"}).catch(function(){}).then(function(){return pg.render({canvasContext:x,viewport:v}).promise}).then(function(){pages.push(c.toDataURL("image/jpeg",.82));if(i==1)th=shrink(c,c.width,c.height,220,.7);nx(i+1)})})})(1)}).catch(function(){cb(null,null,"PDF nu a putut fi citit")})})}
 function addFiles(cat,files){ensurePid();var list=[].slice.call(files),i=0,bad=[];
  function next(){if(i>=list.length){FMSG=bad.length?"Nu am putut încărca: "+bad.join(", "):"";renderDForm();drawDocs();return}
   var f=list[i++];FMSG="Se procesează "+f.name+" ("+i+"/"+list.length+")…";var m=document.getElementById("fmsg");if(m)m.textContent=FMSG;
@@ -628,6 +628,18 @@ function addFiles(cat,files){ensurePid();var list=[].slice.call(files),i=0,bad=[
  next()}
 var EXR={};
 var EXL={pod:"Cod loc de consum (NLC / POD)",atrNr:"ATR / CER nr. / data",lCf:"Nr. CF",lCad:"Nr. cadastral",cAprAbs:"Putere absorbită aprobată (kW)",cAprEv:"Putere evacuată aprobată (kW)",ben:"Beneficiar",lJud:"LOC DE CONSUM – județ",lLoc:"LOC DE CONSUM – localitate",lStr:"LOC DE CONSUM – strada",lNr:"LOC DE CONSUM – nr.",lBl:"LOC DE CONSUM – bl.",lSc:"LOC DE CONSUM – sc.",lEt:"LOC DE CONSUM – et.",lAp:"LOC DE CONSUM – ap.",bCui:"Beneficiar – CUI",bReg:"Beneficiar – nr. reg. comerțului",bCnp:"Beneficiar – CNP",bJud:"Beneficiar (domiciliu/sediu) – județ",bLoc:"Beneficiar – localitate",bStr:"Beneficiar – strada",bNr:"Beneficiar – nr.",bBl:"Beneficiar – bl.",bSc:"Beneficiar – sc.",bEt:"Beneficiar – et.",bAp:"Beneficiar – ap."};
+function tcText(items){var its=items.filter(function(i){return i.str&&i.str.trim()&&i.transform}).map(function(i){return{s:i.str,x:i.transform[4],y:i.transform[5]}});its.sort(function(a,b){return b.y-a.y||a.x-b.x});var L=[];its.forEach(function(i){var l=L[L.length-1];if(l&&Math.abs(l.y-i.y)<=4)l.a.push(i);else L.push({y:i.y,a:[i]})});return L.map(function(l){l.a.sort(function(a,b){return a.x-b.x});return l.a.map(function(i){return i.s.trim()}).join(" ")}).join("\n")}
+function roNum(x){x=String(x).trim();if(/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(x))x=x.replace(/\./g,"");return x.replace(",",".")}
+function parseCerAddr(T){var m=T.match(/amplasat\s+in\s+(.*?)\s+avand\s+codul/i);if(!m)return null;var g=m[1].replace(/municipiul\/\s*orasul\/\s*sector\/\s*comuna\/\s*sat/i,"|LOC|"),o={},q,cl=function(z){z=(z||"").trim();return /^[-–]?$/.test(z)?"":z};
+ if(q=g.match(/judetul\s+([^,|]+),/i))o.Jud=cl(q[1]);
+ if(q=g.match(/\|LOC\|\s*([^,]+),/))o.Loc=cl(q[1]);else if(q=g.match(/(?:municipiul|orasul|comuna|satul)\s+([^,\/]+),/i))o.Loc=cl(q[1]);
+ if(q=g.match(/(?:Strada|Str\.|Bulevardul|Bd\.|Aleea|Calea|Soseaua|Sos\.|Piata|Intrarea)\s+([^,]+),/i)){o.Str=(/^(?:Strada|Str\.)/i.test(q[0])?"":q[0].split(/\s/)[0]+" ")+cl(q[1])}
+ if(q=g.match(/\bnr\.\s*([^,]+),\s*bloc/i))o.Nr=cl(q[1]);
+ if(q=g.match(/bloc\s+([^,]+),/i))o.Bl=cl(q[1]);
+ if(q=g.match(/scara\s+([^,]+),/i))o.Sc=cl(q[1]);
+ if(q=g.match(/etaj\s+([^,]+),/i))o.Et=cl(q[1]);
+ if(q=g.match(/apartament\s+([^,]+),/i))o.Ap=cl(q[1]);
+ Object.keys(o).forEach(function(k){if(!o[k])delete o[k]});return o}
 function parseAddr(a){var o={},m;a=" "+a.replace(/\s+/g," ")+" ";
  if(m=a.match(/\bjud(?:et(?:ul)?|\.)?\s+([A-Za-zăâîșțĂÂÎȘȚ\- ]+?)(?=\s*[,;]|\s+(?:mun|ora|com|sat|loc|str|sector|nr)\b|\s*$)/i))o.Jud=m[1].trim();
  if(m=a.match(/\b(?:mun(?:icipiul)?\.?|ora[sș](?:ul)?\.?|com(?:una)?\.?|sat(?:ul)?\.?|loc(?:alitatea)?\.?)\s+([A-Za-zăâîșțĂÂÎȘȚ\-]+(?: [A-ZĂÂÎȘȚ][A-Za-zăâîșț\-]+)*)(?=\s*[,;]|\s+(?:str|jud|nr|bl|sc|et|ap)\b|\s*$)/i))o.Loc=m[1].trim();
@@ -645,12 +657,16 @@ function findName(t){var L=t.split("\n"),re=/(?:denumire(?:\s+(?:firma|societate
   a=a.split(/\s{2,}|,/)[0].replace(/\s+(?:CUI|CIF|C\.I\.F|CNP|cod\s+fiscal|nr\.|adresa|str\.|jud\.?|domiciliat|cu\s+(?:domiciliul|sediul))\b.*$/i,"").trim();
   if(a.length>=3&&a.length<=80&&/[A-Za-zĂÂÎȘȚăâîșț]{3}/.test(a)&&!/^\d+$/.test(a))return a}return null}
 function parseAct(t,cat){var v={},m,T=t.replace(/\s+/g," ");
+ if(m=T.match(/CER\s+nr\.?\s*(RO\s?\d{3}\s?E\s?\d+[A-Z0-9]*)\s*\/\s*(\d+)\s*din\s+data\s+(\d{1,2}[\.\/]\d{1,2}[\.\/]\d{4})/i))v.atrNr=m[1].replace(/\s/g,"")+" / "+m[2]+" din "+m[3];
+ var cA=parseCerAddr(T);
  if(m=T.match(/RO\s?\d{3}\s?E\s?\d{6,}[A-Z0-9]*/i))v.pod=m[0].replace(/\s/g,"").toUpperCase();
- if(m=T.match(/(?:aviz\s+tehnic|certificat)\s+de\s+racordare[^0-9]{0,40}nr\.?\s*([A-Za-z0-9\/\-\.]+)\s*(?:din|\/|din data de)?\s*(\d{1,2}[\.\/]\d{1,2}[\.\/]\d{4})?/i))v.atrNr=(m[1]+(m[2]?" / "+m[2]:"")).trim();
+ if(!v.atrNr&&(m=T.match(/(?:aviz\s+tehnic|certificat)\s+de\s+racordare[^0-9]{0,40}nr\.?\s*([A-Za-z0-9\/\-\.]+)\s*(?:din|\/|din data de)?\s*(\d{1,2}[\.\/]\d{1,2}[\.\/]\d{4})?/i)))v.atrNr=(m[1]+(m[2]?" / "+m[2]:"")).trim();
  if(m=T.match(/(?:nr\.?\s*)?(?:C\.?F\.?|carte\s+funciara)\s*(?:nr\.?)?\s*[:\-]?\s*(\d{3,})/i))v.lCf=m[1];
  if(m=T.match(/cadastral\s*(?:nr\.?)?\s*[:\-]?\s*([0-9][0-9A-Za-z\.\-\/]*)/i))v.lCad=m[1].replace(/[\.\-\/]+$/,"");
- if(m=T.match(/putere[a]?\s+(?:maxim[aă]\s+)?(?:simultan[aă]?\s+)?(?:aprobat[aă]\s+)?absorbit[aă][^0-9]{0,70}?([\d]+[\.,]?\d*)\s*kW/i))v.cAprAbs=m[1].replace(",",".");
- if(m=T.match(/putere[a]?\s+(?:maxim[aă]\s+)?(?:simultan[aă]?\s+)?(?:aprobat[aă]\s+)?evacuat[aă][^0-9]{0,70}?([\d]+[\.,]?\d*)\s*kW/i))v.cAprEv=m[1].replace(",",".");
+ if(m=T.match(/poate\s+fi\s+absorbit[aă]\s+din\s+re[tț]ea\s+([\d\.,]+)\s+([\d\.,]+)/i))v.cAprAbs=roNum(m[2]);
+ if(m=T.match(/poate\s+fi\s+evacuat[aă]\s+([\d\.,]+)\s+([\d\.,]+)/i))v.cAprEv=roNum(m[2]);
+ if(!v.cAprAbs&&(m=T.match(/putere[a]?\s+(?:maxim[aă]\s+)?(?:simultan[aă]?\s+)?(?:aprobat[aă]\s+)?absorbit[aă][^0-9]{0,70}?([\d]+[\.,]?\d*)\s*kW/i)))v.cAprAbs=roNum(m[1]);
+ if(!v.cAprEv&&(m=T.match(/putere[a]?\s+(?:maxim[aă]\s+)?(?:simultan[aă]?\s+)?(?:aprobat[aă]\s+)?evacuat[aă][^0-9]{0,70}?([\d]+[\.,]?\d*)\s*kW/i)))v.cAprEv=roNum(m[1]);
  if(false&&(m=T.match(/(?:utilizator|beneficiar|solicitant|client)\s*[:\-]?\s*([A-ZĂÂÎȘȚŞŢ][A-Za-zĂÂÎȘȚŞŢăâîșțşţ\.\- ]{3,60}?)(?=\s*(?:,|cu\s+(?:domiciliul|sediul)|CNP|CUI|adresa|loc))/i)))v.ben=m[1].trim();
  var al=findAddr(t,/(?:adresa\s+(?:locului\s+de\s+consum(?:\s+si\s+de\s+producere)?|loc(?:ului)?\s+de\s+consum|de\s+consum|punctului\s+de\s+m[aă]surare|obiectivului)|loc(?:ul)?\s+de\s+consum(?:\s+situat)?(?:\s+(?:in|la))?|obiectiv(?:ul)?\s+situat\s+(?:in|la))/i),ab=(cat=="fact")?null:findAddr(t,/(?:domiciliul|sediul(?:\s+social)?|adresa\s+(?:beneficiar(?:ului)?|client(?:ului)?|utilizator(?:ului)?))/i),raw={};
  var nm=findName(t);if(nm)v.ben=nm;
@@ -658,6 +674,7 @@ function parseAct(t,cat){var v={},m,T=t.replace(/\s+/g," ");
  if(idc){if(m=T.match(/(?:cod\s+unic\s+de\s+[iî]nregistrare|C\.?U\.?I\.?|C\.?I\.?F\.?|cod\s+fiscal)\s*[:\-]?\s*((?:RO\s?)?\d{2,10})/i))v.bCui=m[1].replace(/\s/g,"");
   if(m=T.match(/\b([JFC]\s?\d{1,2}\s?\/\s?\d{1,6}\s?\/\s?\d{4})\b/))v.bReg=m[1].replace(/\s/g,"");
   if(cat=="bul_prop"||cat=="bul_adm"){if(m=T.match(/\b([1-8]\d{12})\b/))v[cat=="bul_prop"?"bCnp":"iCnp0"]=m[1];delete v.iCnp0}}
+ if(cA&&Object.keys(cA).length>1){al={o:cA,raw:"CER: "+Object.keys(cA).map(function(k){return cA[k]}).join(", ")}}
  if(al){Object.keys(al.o).forEach(function(k){v["l"+k]=al.o[k]});raw.l=al.raw}
  if(ab){Object.keys(ab.o).forEach(function(k){v["b"+k]=ab.o[k]});raw.b=ab.raw}
  return {v:v,t:t,raw:raw}}
