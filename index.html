@@ -668,7 +668,7 @@ function exBox(r){var x=EXR[r.id];if(!x)return"";
  else{h+='<ul>';k.forEach(function(q){h+='<li>'+EXL[q]+': <b>'+eh(x.v[q])+'</b></li>'});h+='</ul>'+(x.raw&&x.raw.l?'<div class="note">Adresa locului de consum, așa cum apare în act: <b>'+eh(x.raw.l)+'</b></div>':'')+'<div class="note">Adresa locului de consum se completează separat de cea a beneficiarului; verifică-o cu actul alături.</div><button class="s sm" data-fa="ap" data-id="'+r.id+'">Aplică în formular</button> '}
  return h+'<button class="s sm" data-fa="tx" data-id="'+r.id+'">Text citit</button><button class="s sm" data-fa="xx" data-id="'+r.id+'">Închide</button>'+(x.show?'<textarea readonly style="display:block;height:140px">'+eh((r.txt||"").slice(0,4000))+'</textarea>':"")+'</div>'}
 function stampRec(sl){var id=sl=="p"?"sig":sl=="m"?"sig2":"stamp";return ALLF.filter(function(r){return r.pid=="_g"&&r.id==id})[0]}
-function stampMode(id){var v=D.f["st_"+id];if(v===undefined||v===true)return"f";if(v===false)return"";return v}
+function stampMode(id){var v=D.f["st_"+id];if(v===undefined||v===true)return id=="mem"?"fp":"f";if(v===false)return"";return v}
 function stampImg(css,id,sl){var r=stampRec(sl);if(!r||D.f.stampOn===false||stampMode(id).indexOf(sl=="m"?"p":sl)<0)return"";return '<img class="stp" src="'+r.pages[0]+'" style="'+(css||"")+'">'}
 function stampHTML(){var h='<h2>Ștampilă și semnătură</h2>',SL=[["f","Ștampilă + semnătură firmă (SC Suntek Energy SRL)"],["p","Semnătură personală (Claudiu Mihai Zaharie)"],["m","Semnătură altă persoană (întocmitor memoriu, dacă nu ești tu)"]];
  SL.forEach(function(x){var r=stampRec(x[0]);h+='<div class="fcat"><div class="drow"><b style="flex:1">'+(r?"✅ ":"⬜ ")+x[1]+'</b><label class="fbtn">＋ '+(r?"Înlocuiește":"Încarcă")+'<input type="file" hidden accept="image/*" data-stamp="'+x[0]+'"></label></div>'+(r?'<div class="fit"><img src="'+r.th+'" style="background:#fff;object-fit:contain"><div style="flex:1" class="note">'+eh(r.name)+'</div><button class="s sm" data-fa="sx" data-id="'+r.id+'">✕</button></div>':"")+'</div>'});
@@ -890,7 +890,7 @@ function memPages(F,C){
  A.push(P('Invertorul face conversia curentului continuu in curent alternativ, asigurand calitatea frecventei la 50 Hz. Tensiunea de iesire rezultata va fi de '+U+' V. Datorita interconectarii cu consumatori diversi, invertorul va fi cu unda perfect sinusoidala, cele cu unda sinusoidala modificata nesatisfacand cerintele de calitate.'));
  A.push(P('Pentru protectia sistemului fotovoltaic împotriva fulgerului s-au prevazut descarcatoare de supratensiuni.'));
  A.push('<p class="mp" style="text-indent:0;margin-top:12mm">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Intocmit: '+v(F.memInt||("ing. "+(F.pvAdm||"")),16)+'</p>');
- var oth=F.memInt&&F.pvAdm&&F.memInt.toLowerCase().indexOf(String(F.pvAdm).toLowerCase())<0,sg=stampImg("left:32mm;top:0;height:16mm;width:auto","mem",oth?"m":"p");if(sg)A.push('<div style="height:17mm;position:relative">'+sg+'</div>');
+ var oth=F.memInt&&F.pvAdm&&F.memInt.toLowerCase().indexOf(String(F.pvAdm).toLowerCase())<0,sg=stampImg("left:32mm;top:0;height:16mm;width:auto","mem",oth?"m":"p")+stampImg("left:75mm;top:-4mm;width:38mm","mem","f");if(sg)A.push('<div style="height:17mm;position:relative">'+sg+'</div>');
  var pages=paginate(A,"232mm","dpp");
  return pages.map(function(c){return '<section class="dpage dpp dmem">'+ppHead(F)+'<div class="dbody" style="height:232mm;margin-top:3mm">'+c.join("")+'</div></section>'}).join("")}
 function applyView(){var d=D.vw=="d";document.body.classList.toggle("vdoc",d);
