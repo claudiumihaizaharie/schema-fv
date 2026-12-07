@@ -68,7 +68,7 @@ textarea{width:100%;height:120px;margin-top:8px;display:none;background:var(--bg
 </style>
 </head>
 <body>
-<div class="proj" id="proj"><b>Proiecte:</b><select id="plist"></select><button data-p="load">Încarcă</button><button data-p="save">💾 Salvează proiect</button><button data-p="new">Proiect nou</button><button data-p="del">Șterge</button><button data-p="exp">⬇ Export JSON</button><button data-p="imp">⬆ Import JSON</button><input type="file" id="pfile" accept=".json,application/json" style="display:none"><button data-p="gd" id="gdbtn" style="display:none">☁ Conectează Google Drive</button><button data-p="upd" id="updbtn" title="Șterge memoria aplicației și încarcă ultima versiune (proiectele rămân)">↻ Actualizează aplicația</button><button data-p="diag">🔍 Diagnostic</button><span class="pm" id="vlab">v57</span><span class="pm" id="pmsg"></span><span class="pm" id="gdmsg"></span><span class="pm" id="gfopt" style="display:none"><label><input type="checkbox" id="gfchk"> 📎 sincronizează și fișierele</label> · date mobile: <select id="gfcell"><option value="ask">întreabă</option><option value="yes">permite</option><option value="no">doar Wi-Fi</option></select></span></div>
+<div class="proj" id="proj"><b>Proiecte:</b><select id="plist"></select><button data-p="load">Încarcă</button><button data-p="save">💾 Salvează proiect</button><button data-p="new">Proiect nou</button><button data-p="del">Șterge</button><button data-p="exp">⬇ Export JSON</button><button data-p="imp">⬆ Import JSON</button><input type="file" id="pfile" accept=".json,application/json" style="display:none"><button data-p="gd" id="gdbtn" style="display:none">☁ Conectează Google Drive</button><button data-p="upd" id="updbtn" title="Șterge memoria aplicației și încarcă ultima versiune (proiectele rămân)">↻ Actualizează aplicația</button><button data-p="diag">🔍 Diagnostic</button><span class="pm" id="vlab">v58</span><span class="pm" id="pmsg"></span><span class="pm" id="gdmsg"></span><span class="pm" id="gfopt" style="display:none"><label><input type="checkbox" id="gfchk"> 📎 sincronizează și fișierele</label> · date mobile: <select id="gfcell"><option value="ask">întreabă</option><option value="yes">permite</option><option value="no">doar Wi-Fi</option></select></span></div>
 <div class="pwarn" id="pwarn" style="display:none"></div>
 <div class="vsw" id="vsw"><button data-v="s" class="on">📐 Schemă monofilară</button><button data-v="d">📄 Documente dosar (autocompletare)</button></div>
 <div class="tabs" id="tabs"></div>
@@ -784,7 +784,51 @@ function parseAct(t,cat){var v={},m,T=t.replace(/\s+/g," ");
  var cc=null,ccAd=null;if(cat=="cert"){cc=parseCert(T);if(cc.v.ben)v.ben=cc.v.ben;["bCui","bReg","bRep","bCal"].forEach(function(k){if(cc.v[k])v[k]=cc.v[k]});if(cc.ad&&Object.keys(cc.ad.o).length)ab=cc.ad}
  if(al){Object.keys(al.o).forEach(function(k){v["l"+k]=al.o[k]});raw.l=al.raw}
  if(ab){Object.keys(ab.o).forEach(function(k){v["b"+k]=ab.o[k]});raw.b=ab.raw}
+ if(/^(cer|atr)$/.test(cat||"")&&isDeerCer(T)){var dr=parseCerDeer(T,t);["atrNr","pod","cAprAbs","cAprEv","lJud","lLoc","lStr","lNr","lBl","lSc","lEt","lAp","lCad"].forEach(function(k){delete v[k]});Object.assign(v,dr.v);if(dr.raw.l)raw.l=dr.raw.l;return {v:v,t:t,raw:raw,eq:dr.eq,warn:dr.warn}}
  return {v:v,t:t,raw:raw,eq:parseCerEq(t)}}
+
+function isDeerCer(T){return /CERTIFICAT\s+DE\s+RACORDARE/i.test(T)&&/Distribu[tț]ie\s+Energie\s+Electric|distributie-energie|DEER/i.test(T)}
+function tcase(x){return String(x||"").toLowerCase().replace(/(^|[\s\-\.])([a-zăâîșțş])/g,function(z,a,b){return a+b.toUpperCase()}).replace(/\s+/g," ").trim()}
+function parseCerDeerEq(t){var L=String(t||"").split("\n").map(function(x){return x.trim()}).filter(function(x){return x&&!/^\d+\s*\/\s*\d+$/.test(x)&&!/^\d+\s+0[\.,]0+$/.test(x)&&!/^(Distribu[tț]ie|Electric[aă] Romania|Pia[tț]a|Sucursala Alba|office\.|Energie\b|Romania$)/i.test(x)}),
+ N=function(x){return parseFloat(roNum(x))},res={pan:[],inv:[],sto:[]};
+ function sect(startRe,endRe){var a=-1,b=L.length,i;for(i=0;i<L.length;i++){if(a<0&&startRe.test(L[i]))a=i;else if(a>=0&&endRe.test(L[i])){b=i;break}}if(a<0)return[];var j=a+1;for(;j<b;j++)if(/^1\s+2\s+3\s+4\s+5/.test(L[j])){j++;break}return L.slice(j,b)}
+ function rows(S,rowRe,mk){var out=[],pend=[],gaps=[],cur=null,i,m;
+  /* segmentare: [cuvinte înainte] rând [cuvinte după] — celula e centrată vertical */
+  var seq=[];S.forEach(function(l){var mm=l.match(rowRe);seq.push(mm?{row:mm}:{w:l})});
+  var idx=[];seq.forEach(function(q,k){if(q.row)idx.push(k)});if(!idx.length)return out;
+  var before=idx[0],carry=0,k0=0;
+  for(var r=0;r<idx.length;r++){var a=idx[r],nx=r+1<idx.length?idx[r+1]:seq.length,words=[];for(i=a+1;i<nx;i++)words.push(seq[i].w);
+   var bw=(r==0)?seq.slice(0,a).map(function(q){return q.w}):carry,take;
+   if(r==idx.length-1)take=words.length;else take=Math.min(words.length,bw.length>0?bw.length:0);
+   var aft=words.slice(0,take);carry=words.slice(take);
+   var parts=bw.concat([seq[a].row[3]||""]).concat(aft).filter(Boolean),mod="";parts.forEach(function(w){mod+=(mod&&!/[\-]$/.test(mod)?" ":"")+w});
+   out.push(mk(seq[a].row,mod.trim()))}
+  return out}
+ var SP=sect(/module\s+generatoare\s+de\s+tip\s+fotovoltaic/i,/^TOTAL/i);
+ res.pan=rows(SP,/^(\d+)\s+(\d+)\s*(.*?)\s*(\d[\.,]\d{2,3})\s+([\d\.,]+)\s+([\d\.,]+)(?:\s+[\d\.,]+)*$/,function(m,mod){return{c:+m[2],wp:Math.round(N(m[4])*1000),model:mod}}).filter(function(x){return x.c>0});
+ var SI=sect(/^[-–]?\s*invertoare\b/i,/^TOTAL/i);
+ res.inv=rows(SI,/^(\d+)\s+(\d+)\s*(.*?)\s*(0[\.,]\d{1,3})\s+([\d\.,]+)(?:\s+[\d\.,]+)*$/,function(m,mod){return{c:+m[2],p:N(m[5]),model:mod}}).filter(function(x){return x.c>0&&x.p>0});
+ return res}
+function parseCerDeer(T0,t){var v={},raw={},warn=[],T=String(T0).replace(/\s+/g," "),m;
+ if(m=T.match(/CERTIFICAT\s+DE\s+RACORDARE.{0,160}?Nr\.?\s*(\d{6,})\s+din\s+(\d{1,2}\.\d{1,2}\.\d{4})/i))v.atrNr=m[1]+" din "+m[2];
+ if(m=T.match(/\(POD\)\s*(\d{12,20})/i)||T.match(/\b(5940\d{14})\b/))v.pod=m[1];
+ if(m=T.match(/amplasat\s+[iî]n\s+(.*?)\s*,?\s*av[aâ]nd\s+codul/i)){var a=m[1],o={},r,cl=function(z){z=String(z||"").trim().replace(/[ ,]+$/,"");return /^[-–]?$/.test(z)?"":z};
+  if(r=a.match(/jude[tțţ](?:ul)?\s+([^,]+),/i))o.Jud=tcase(cl(r[1]));
+  if(r=a.match(/(?:municipiu(?:l)?|ora[sș](?:ul)?|comuna|sector(?:ul)?)(?:\s*\/\s*(?:ora[sș](?:ul)?|comuna|sat))*\s+([^,]+),/i))o.Loc=tcase(cl(r[1]));
+  var sat="";if(r=a.match(/\bsat(?:ul)?\s+([^,]+),/i))sat=cl(r[1]);
+  if(r=a.match(/\bstrada\s+([^,]+),/i)||a.match(/\bstr\.\s*([^,]+),/i))o.Str=tcase(cl(r[1]));else if(r=a.match(/\b((?:bulevardul|bd\.?|aleea|calea|[sș]oseaua|pia[tț]a|intrarea)\s+[^,]+),/i))o.Str=tcase(cl(r[1]));
+  if(sat){if(!o.Loc)o.Loc=tcase(sat);else o.Str=("sat "+tcase(sat)+(o.Str?", "+o.Str:""))}
+  if(r=a.match(/\bnr\.?\s*([^,]+),/i))o.Nr=cl(r[1]);if(r=a.match(/\bbloc\s+([^,]+),/i))o.Bl=cl(r[1]);if(r=a.match(/\bscara\s+([^,]+),/i))o.Sc=cl(r[1]);if(r=a.match(/\bet(?:aj)?\.?\s+([^,]+),/i))o.Et=cl(r[1]);if(r=a.match(/\bap\.?\s+([^,]+?)\s*,\s*nr\.\s*cadastral/i))o.Ap=cl(r[1]);
+  if(r=a.match(/nr\.\s*cadastral\s+([^,\s]+)/i)){var cd=cl(r[1]);if(cd)v.lCad=cd}
+  Object.keys(o).forEach(function(k){if(o[k])v["l"+k]=o[k]});raw.l=a.replace(/^.*?(?:jude[tțţ]ul)/i,"județul").slice(0,160)}
+ var N=function(x){return String(parseFloat(roNum(x)))};
+ var ev=T.match(/simultan[aăã]\s+ce\s+poate\s+(?:fi\s+evacuat[aăã]\s+)?([\d\.,]+)\s+([\d\.,]+)\s+(?:fi\s+evacuat[aăã])/i)||T.match(/simultan[aăã]\s+ce\s+poate\s+fi\s+evacuat[aăã]\s+([\d\.,]+)\s+([\d\.,]+)/i);
+ var ab=T.match(/simultan[aăã]\s+ce\s+poate\s+([\d\.,]+)\s+([\d\.,]+)\s+fi\s+absorbit[aăã]/i)||T.match(/simultan[aăã]\s+ce\s+poate\s+fi\s+absorbit[aăã][^0-9]{0,20}([\d\.,]+)\s+([\d\.,]+)/i);
+ if(ev&&/evacuat/i.test(ev[0]))v.cAprEv=N(ev[2]);if(ab)v.cAprAbs=N(ab[2]);
+ if(!ab&&(m=T.match(/Puterea\s+pentru\s+consum.{0,40}?kVA\s+kW\s+(?:Puterea\s+)?([\d]+[\.,]\d+)\s+([\d]+[\.,]\d+)/i)))v.cAprAbs=N(m[2]);
+ var pros=/calitatea\s+de\s+PROSUMATOR|LOCUL\s+DE\s+CONSUM\s+SI\s+PRODUCERE|locul\s+de\s+producere/i.test(T);
+ warn.push(pros?"Certificat DEER de PROSUMATOR (loc de consum și producere): am citit și echipamentele existente (panouri, invertoare).":"Certificat DEER de CONSUMATOR (fără producere): nu are panouri sau putere evacuată. Dacă devine prosumator, se completează puterea evacuată dorită și instalația nouă în schemă.");
+ return {v:v,raw:raw,warn:warn,eq:pros?parseCerDeerEq(t):{pan:[],inv:[],sto:[]}}}
 var OCRW=null,JUDC={AB:"Alba",AR:"Arad",AG:"Argeș",BC:"Bacău",BH:"Bihor",BN:"Bistrița-Năsăud",BT:"Botoșani",BV:"Brașov",BR:"Brăila",B:"București",BZ:"Buzău",CS:"Caraș-Severin",CL:"Călărași",CJ:"Cluj",CT:"Constanța",CV:"Covasna",DB:"Dâmbovița",DJ:"Dolj",GL:"Galați",GR:"Giurgiu",GJ:"Gorj",HR:"Harghita",HD:"Hunedoara",IL:"Ialomița",IS:"Iași",IF:"Ilfov",MM:"Maramureș",MH:"Mehedinți",MS:"Mureș",NT:"Neamț",OT:"Olt",PH:"Prahova",SM:"Satu Mare",SJ:"Sălaj",SB:"Sibiu",SV:"Suceava",TR:"Teleorman",TM:"Timiș",TL:"Tulcea",VS:"Vaslui",VL:"Vâlcea",VN:"Vrancea"};
 function ocrLoad(cb){if(window.Tesseract)return cb(true);var sc=document.createElement("script");sc.src="tesseract.min.js";sc.onload=function(){cb(!!window.Tesseract)};sc.onerror=function(){cb(false)};document.head.appendChild(sc)}
 function rotSrc(src,deg,q,cb){var im=new Image();im.onload=function(){var w=im.naturalWidth,h=im.naturalHeight,sw=deg%180!=0,c=document.createElement("canvas");c.width=sw?h:w;c.height=sw?w:h;var x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);x.translate(c.width/2,c.height/2);x.rotate(deg*Math.PI/180);x.drawImage(im,-w/2,-h/2);cb(c.toDataURL("image/jpeg",q||.85),c.width,c.height)};im.onerror=function(){cb(null)};im.src=src}
