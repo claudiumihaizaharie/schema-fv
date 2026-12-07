@@ -68,7 +68,7 @@ textarea{width:100%;height:120px;margin-top:8px;display:none;background:var(--bg
 </style>
 </head>
 <body>
-<div class="proj" id="proj"><b>Proiecte:</b><select id="plist"></select><button data-p="load">Încarcă</button><button data-p="save">💾 Salvează proiect</button><button data-p="new">Proiect nou</button><button data-p="del">Șterge</button><button data-p="exp">⬇ Export JSON</button><button data-p="imp">⬆ Import JSON</button><input type="file" id="pfile" accept=".json,application/json" style="display:none"><button data-p="gd" id="gdbtn" style="display:none">☁ Conectează Google Drive</button><span class="pm" id="pmsg"></span><span class="pm" id="gdmsg"></span><span class="pm" id="gfopt" style="display:none"><label><input type="checkbox" id="gfchk"> 📎 sincronizează și fișierele</label> · date mobile: <select id="gfcell"><option value="ask">întreabă</option><option value="yes">permite</option><option value="no">doar Wi-Fi</option></select></span></div>
+<div class="proj" id="proj"><b>Proiecte:</b><select id="plist"></select><button data-p="load">Încarcă</button><button data-p="save">💾 Salvează proiect</button><button data-p="new">Proiect nou</button><button data-p="del">Șterge</button><button data-p="exp">⬇ Export JSON</button><button data-p="imp">⬆ Import JSON</button><input type="file" id="pfile" accept=".json,application/json" style="display:none"><button data-p="gd" id="gdbtn" style="display:none">☁ Conectează Google Drive</button><button data-p="upd" id="updbtn" title="Șterge memoria aplicației și încarcă ultima versiune (proiectele rămân)">↻ Actualizează aplicația</button><span class="pm" id="vlab">v53</span><span class="pm" id="pmsg"></span><span class="pm" id="gdmsg"></span><span class="pm" id="gfopt" style="display:none"><label><input type="checkbox" id="gfchk"> 📎 sincronizează și fișierele</label> · date mobile: <select id="gfcell"><option value="ask">întreabă</option><option value="yes">permite</option><option value="no">doar Wi-Fi</option></select></span></div>
 <div class="pwarn" id="pwarn" style="display:none"></div>
 <div class="vsw" id="vsw"><button data-v="s" class="on">📐 Schemă monofilară</button><button data-v="d">📄 Documente dosar (autocompletare)</button></div>
 <div class="tabs" id="tabs"></div>
@@ -442,7 +442,7 @@ document.addEventListener("click",function(e){var b=e.target.closest("[data-p]")
  else if(a=="new"){if(!confirm("Pornesc un proiect nou, gol? Salvează întâi proiectul curent dacă vrei să-l păstrezi."))return;applyD(JSON.parse(JSON.stringify(DEF)))}
  else if(a=="exp"){var cur_=JSON.parse(JSON.stringify(l));cur_[pName()+" (curent)"]={t:Date.now(),d:D};var o={app:"schema-fv-suntek",v:1,projects:cur_};
   var bl=new Blob([JSON.stringify(o,null,1)],{type:"application/json"}),u=URL.createObjectURL(bl),x=document.createElement("a");x.href=u;x.download="proiecte-schema-fv-"+new Date().toISOString().slice(0,10)+".json";document.body.appendChild(x);x.click();setTimeout(function(){URL.revokeObjectURL(u);x.remove()},500);try{localStorage.setItem(EXPK,Date.now())}catch(e){}pWarn();pMsg("Export făcut (proiecte salvate + cel curent).")}
- else if(a=="imp")$("pfile").click();else if(a=="gd")gdClick()});
+ else if(a=="imp")$("pfile").click();else if(a=="gd")gdClick();else if(a=="upd")appUpd()});
 $("pfile").addEventListener("change",function(){var fl=this.files[0];if(!fl)return;var r=new FileReader();r.onload=function(){try{var o=JSON.parse(r.result);if(!o.projects)throw 0;var l=libGet(),c=0;Object.keys(o.projects).forEach(function(k){var nm=k.replace(/ \(curent\)$/,"");l[nm]=o.projects[k];c++});libSet(l);plRender();pMsg("Importate "+c+" proiecte. Alege unul și apasă Încarcă.")}catch(er){pMsg("Fișier JSON invalid.")}};r.readAsText(fl);this.value=""});
 plRender();
 /* ===== DOSAR: documente autocompletate ===== */
@@ -1259,6 +1259,9 @@ function gdSyncFiles(manual){var info={up:0,down:0,del:0,err:0,skipped:"",em:""}
    return st.catch(function(e){info.err++;if(!info.em)info.em=String(e.message||e).slice(0,110);if(/401|403/.test(e.message))throw e})})});
   return p}).then(function(){if(info.down||info.del){try{renderDForm();drawDocs()}catch(e){}}return info})}
 gfInit();
+function appUpd(){if(!confirm("Se reîncarcă aplicația cu ultima versiune. Proiectele și fișierele tale rămân. Continui?"))return;
+ var done=function(){location.reload()};
+ Promise.resolve().then(function(){return navigator.serviceWorker?navigator.serviceWorker.getRegistrations().then(function(r){return Promise.all(r.map(function(x){return x.unregister()}))}):0}).then(function(){return window.caches?caches.keys().then(function(k){return Promise.all(k.map(function(x){return caches.delete(x)}))}):0}).then(done,done)}
 function gdClick(){gdSync(true)}
 window.addEventListener("online",function(){if(gdOn()&&GD.tok)gdAuto()});
 document.addEventListener("click",function f(){document.removeEventListener("click",f);if(GD_OK&&gdOn()&&!GD.tok)setTimeout(gdAuto,400)},{once:true});
