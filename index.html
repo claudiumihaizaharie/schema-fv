@@ -1204,7 +1204,7 @@ function gdSync(manual){if(GD.busy)return Promise.resolve();
   var p=Promise.resolve();Object.keys(names).forEach(function(n){p=p.then(function(){return one(n)})});return p}).then(function(){
   try{localStorage.setItem("schemaFV2_gdlast",String(Date.now()))}catch(e){}
   var m0=document.getElementById("gdmsg").textContent;return(gfOn()?gdSyncFiles(manual):Promise.resolve(null)).then(function(fi){var m=m0;
-   var ft=fi?((fi.up||fi.down||fi.del?" · fișiere: "+(fi.up?fi.up+" urcate ":"")+(fi.down?fi.down+" aduse ":"")+(fi.del?fi.del+" șterse":""):"")+(fi.err?" · ⚠ "+fi.err+" erori":"")+(fi.skipped?" · "+fi.skipped:"")):"";
+   var ft=fi?((fi.up||fi.down||fi.del?" · fișiere: "+(fi.up?fi.up+" urcate ":"")+(fi.down?fi.down+" aduse ":"")+(fi.del?fi.del+" șterse":""):"")+(fi.err?" · ⚠ "+fi.err+" erori"+(fi.em?" ("+fi.em+")":""):"")+(fi.skipped?" · "+fi.skipped:"")):"";
    done(/Conflict/.test(m)?m+ft:"☁ Sincronizat la "+new Date().toLocaleTimeString("ro-RO",{hour:"2-digit",minute:"2-digit"})+(cnt?" ("+cnt+" modificări)":"")+ft)})}).catch(function(e){done("Eroare sincronizare: "+e.message)})}
 /* ===== Sincronizare fișiere (acte, poze, planuri, semnături, ștampile) în Drive ===== */
 GD.FF="Schema FV - fisiere";GD.fid2=null;
@@ -1221,12 +1221,15 @@ function gfFolder(){if(GD.fid2)return Promise.resolve(GD.fid2);
   if(j.files&&j.files.length){GD.fid2=j.files[0].id;return GD.fid2}
   return gdApi("https://www.googleapis.com/drive/v3/files?fields=id",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:GD.FF,mimeType:"application/vnd.google-apps.folder"})}).then(function(r){return r.json()}).then(function(f){GD.fid2=f.id;return GD.fid2})})}
 function gfList(){var all=[];function pg(tok){return gdApi("https://www.googleapis.com/drive/v3/files?pageSize=1000&fields=nextPageToken,files(id,name,modifiedTime,size)&q="+encodeURIComponent("'"+GD.fid2+"' in parents and trashed=false")+(tok?"&pageToken="+encodeURIComponent(tok):"")).then(function(r){return r.json()}).then(function(j){all=all.concat(j.files||[]);return j.nextPageToken?pg(j.nextPageToken):all})}return pg("")}
-function gfPut(L,rid){var o={app:"schema-fv-suntek",v:1,kind:"file",id:L.id,m:L.m,rec:L},b="sfvb"+Date.now(),meta=rid?{}:{name:"f_"+L.id+".json",parents:[GD.fid2],mimeType:"application/json"},
- js=JSON.stringify(o,function(k,v){return k&&k.charAt(0)=="_"?undefined:v}),
- body="--"+b+"\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n"+JSON.stringify(meta)+"\r\n--"+b+"\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n"+js+"\r\n--"+b+"--";
- return gdApi("https://www.googleapis.com/upload/drive/v3/files"+(rid?"/"+rid:"")+"?uploadType=multipart&fields=id,modifiedTime",{method:rid?"PATCH":"POST",headers:{"Content-Type":"multipart/related; boundary="+b},body:body}).then(function(r){return r.json()})}
+function gfPut(L,rid){var o={app:"schema-fv-suntek",v:1,kind:"file",id:L.id,m:L.m,rec:L},meta=rid?{}:{name:"f_"+L.id+".json",parents:[GD.fid2],mimeType:"application/json"},
+ js=JSON.stringify(o,function(k,v){return k&&k.charAt(0)=="_"?undefined:v}),url="https://www.googleapis.com/upload/drive/v3/files"+(rid?"/"+rid:"")+"?fields=id,modifiedTime";
+ if(js.length>3000000){/* fișiere mari: încărcare resumabilă (multipart e limitat la 5 MB) */
+  return gdApi(url+"&uploadType=resumable",{method:rid?"PATCH":"POST",headers:{"Content-Type":"application/json; charset=UTF-8"},body:JSON.stringify(meta)}).then(function(r){var loc=r.headers.get("Location");if(!loc)throw new Error("Drive: fără adresă de încărcare");
+   return fetch(loc,{method:"PUT",headers:{"Content-Type":"application/json"},body:js}).then(function(r2){if(!r2.ok)return r2.text().then(function(x){throw new Error("Drive "+r2.status+": "+x.slice(0,120))});return r2.json()})})}
+ var b="sfvb"+Date.now(),body="--"+b+"\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n"+JSON.stringify(meta)+"\r\n--"+b+"\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n"+js+"\r\n--"+b+"--";
+ return gdApi(url+"&uploadType=multipart",{method:rid?"PATCH":"POST",headers:{"Content-Type":"multipart/related; boundary="+b},body:body}).then(function(r){return r.json()})}
 function gfSize(L){var n=0;(L.pages||[]).forEach(function(p){n+=String(p).length});return n+String(L.th||"").length}
-function gdSyncFiles(manual){var info={up:0,down:0,del:0,err:0,skipped:""};
+function gdSyncFiles(manual){var info={up:0,down:0,del:0,err:0,skipped:"",em:""};
  return gfFolder().then(gfList).then(function(list){
   var rem={};list.forEach(function(f){rem[f.name.replace(/^f_/,"").replace(/\.json$/,"")]=f});
   var sf=sfGet(),loc={},ids={},plan=[];try{if(localStorage.getItem("schemaFV2_gdffid")!==GD.fid2){sf={};sfSet(sf);localStorage.setItem("schemaFV2_gdffid",GD.fid2)}}catch(e){}ALLF.forEach(function(r){loc[r.id]=r});
@@ -1253,7 +1256,7 @@ function gdSyncFiles(manual){var info={up:0,down:0,del:0,err:0,skipped:""};
    else if(x.a=="down")st=gdGet(x.R.id).then(function(o){var rec=o&&o.rec;if(!rec||!rec.id)throw new Error("fișier invalid");rec.m=o.m||Date.parse(x.R.modifiedTime);var k=ALLF.findIndex(function(r){return r.id==rec.id});if(k>=0)ALLF[k]=rec;else ALLF.push(rec);fPut(rec,true);sf2=sfGet();sf2[x.id]={rid:x.R.id,m:rec.m,rm:x.R.modifiedTime};sfSet(sf2);info.down++});
    else if(x.a=="rdel")st=(x.R?gdApi("https://www.googleapis.com/drive/v3/files/"+x.R.id,{method:"DELETE"}):Promise.resolve()).then(function(){sf2=sfGet();delete sf2[x.id];sfSet(sf2);info.del++});
    else st=Promise.resolve().then(function(){ALLF=ALLF.filter(function(r){return r.id!=x.id});fDel(x.id,true);sf2=sfGet();delete sf2[x.id];sfSet(sf2);info.del++});
-   return st.catch(function(e){info.err++;if(/401|403/.test(e.message))throw e})})});
+   return st.catch(function(e){info.err++;if(!info.em)info.em=String(e.message||e).slice(0,110);if(/401|403/.test(e.message))throw e})})});
   return p}).then(function(){if(info.down||info.del){try{renderDForm();drawDocs()}catch(e){}}return info})}
 gfInit();
 function gdClick(){gdSync(true)}
