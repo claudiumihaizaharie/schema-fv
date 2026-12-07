@@ -68,7 +68,7 @@ textarea{width:100%;height:120px;margin-top:8px;display:none;background:var(--bg
 </style>
 </head>
 <body>
-<div class="proj" id="proj"><b>Proiecte:</b><select id="plist"></select><button data-p="load">Încarcă</button><button data-p="save">💾 Salvează proiect</button><button data-p="new">Proiect nou</button><button data-p="del">Șterge</button><button data-p="exp">⬇ Export JSON</button><button data-p="imp">⬆ Import JSON</button><input type="file" id="pfile" accept=".json,application/json" style="display:none"><button data-p="gd" id="gdbtn" style="display:none">☁ Conectează Google Drive</button><button data-p="upd" id="updbtn" title="Șterge memoria aplicației și încarcă ultima versiune (proiectele rămân)">↻ Actualizează aplicația</button><span class="pm" id="vlab">v53</span><span class="pm" id="pmsg"></span><span class="pm" id="gdmsg"></span><span class="pm" id="gfopt" style="display:none"><label><input type="checkbox" id="gfchk"> 📎 sincronizează și fișierele</label> · date mobile: <select id="gfcell"><option value="ask">întreabă</option><option value="yes">permite</option><option value="no">doar Wi-Fi</option></select></span></div>
+<div class="proj" id="proj"><b>Proiecte:</b><select id="plist"></select><button data-p="load">Încarcă</button><button data-p="save">💾 Salvează proiect</button><button data-p="new">Proiect nou</button><button data-p="del">Șterge</button><button data-p="exp">⬇ Export JSON</button><button data-p="imp">⬆ Import JSON</button><input type="file" id="pfile" accept=".json,application/json" style="display:none"><button data-p="gd" id="gdbtn" style="display:none">☁ Conectează Google Drive</button><button data-p="upd" id="updbtn" title="Șterge memoria aplicației și încarcă ultima versiune (proiectele rămân)">↻ Actualizează aplicația</button><span class="pm" id="vlab">v54</span><span class="pm" id="pmsg"></span><span class="pm" id="gdmsg"></span><span class="pm" id="gfopt" style="display:none"><label><input type="checkbox" id="gfchk"> 📎 sincronizează și fișierele</label> · date mobile: <select id="gfcell"><option value="ask">întreabă</option><option value="yes">permite</option><option value="no">doar Wi-Fi</option></select></span></div>
 <div class="pwarn" id="pwarn" style="display:none"></div>
 <div class="vsw" id="vsw"><button data-v="s" class="on">📐 Schemă monofilară</button><button data-v="d">📄 Documente dosar (autocompletare)</button></div>
 <div class="tabs" id="tabs"></div>
@@ -435,9 +435,12 @@ function plRender(sel){var l=libGet(),k=Object.keys(l).sort(function(a,b){return
  if(sel)$("plist").value=sel;pWarn()}
 function applyD(d){if(!d||!d.f||!d.inv||!d.inv.length){pMsg("Date invalide.");return}
  d.f=Object.assign({},DEF.f,d.f);fillI(d.f);D=d;save();applyView()}
+function dHash(){var t=JSON.stringify(D),h=0;for(var i=0;i<t.length;i++)h=(h*31+t.charCodeAt(i))|0;return String(h)}
+function baseSet(){try{localStorage.setItem("schemaFV2_base",dHash())}catch(e){}}
+function baseClean(){try{return localStorage.getItem("schemaFV2_base")===dHash()}catch(e){return false}}
 document.addEventListener("click",function(e){var b=e.target.closest("[data-p]");if(!b)return;var a=b.dataset.p,l=libGet(),n=$("plist").value;
- if(a=="save"){var nm=pName();if(l[nm]&&!confirm("Proiectul \""+nm+"\" există deja. Îl înlocuiesc cu versiunea curentă?"))return;l[nm]={t:Date.now(),d:JSON.parse(JSON.stringify(D))};libSet(l);plRender(nm);pMsg("Salvat: "+nm);gdAuto()}
- else if(a=="load"){if(!l[n]){pMsg("Alege un proiect.");return}if(!confirm("Încarc \""+n+"\"? Ce ai completat acum și nu ai salvat se pierde."))return;applyD(JSON.parse(JSON.stringify(l[n].d)));pMsg("Încărcat: "+n)}
+ if(a=="save"){var nm=pName();if(l[nm]&&!confirm("Proiectul \""+nm+"\" există deja. Îl înlocuiesc cu versiunea curentă?"))return;l[nm]={t:Date.now(),d:JSON.parse(JSON.stringify(D))};libSet(l);baseSet();plRender(nm);pMsg("Salvat: "+nm);gdAuto()}
+ else if(a=="load"){if(!l[n]){pMsg("Alege un proiect.");return}if(!confirm("Încarc \""+n+"\"? Ce ai completat acum și nu ai salvat se pierde."))return;applyD(JSON.parse(JSON.stringify(l[n].d)));baseSet();pMsg("Încărcat: "+n)}
  else if(a=="del"){if(!l[n])return;if(!confirm("Ștergi definitiv \""+n+"\" din lista salvată?"))return;delete l[n];libSet(l);gdTomb(n);plRender();pMsg("Șters.");gdAuto()}
  else if(a=="new"){if(!confirm("Pornesc un proiect nou, gol? Salvează întâi proiectul curent dacă vrei să-l păstrezi."))return;applyD(JSON.parse(JSON.stringify(DEF)))}
  else if(a=="exp"){var cur_=JSON.parse(JSON.stringify(l));cur_[pName()+" (curent)"]={t:Date.now(),d:D};var o={app:"schema-fv-suntek",v:1,projects:cur_};
@@ -1177,17 +1180,22 @@ function gdPut(name,obj,rid){var meta=rid?{}:{name:name+".json",parents:[GD.fid]
  return gdApi("https://www.googleapis.com/upload/drive/v3/files"+(rid?"/"+rid:"")+"?uploadType=multipart&fields=id,modifiedTime",{method:rid?"PATCH":"POST",headers:{"Content-Type":"multipart/related; boundary="+b},body:body}).then(function(r){return r.json()})}
 function gdGet(id){return gdApi("https://www.googleapis.com/drive/v3/files/"+id+"?alt=media").then(function(r){return r.json()})}
 function gdTomb(n){var sy=syGet();if(sy[n]){sy[n]={del:true,rid:sy[n].rid};sySet(sy)}}
+var PRE=false;function gdPre(){PRE=false;try{var pid=D&&D.f&&D.f.pid;if(!pid)return;var l=libGet(),t=JSON.stringify(D);Object.keys(l).forEach(function(n){if(l[n].d&&l[n].d.f&&l[n].d.f.pid==pid&&JSON.stringify(l[n].d)==t)PRE=true})}catch(e){}}
+function gdCur(dl){/* proiectul deschis acum a fost actualizat din Drive? */
+ try{var pid=D&&D.f&&D.f.pid;if(!pid||!dl.length)return"";var l=libGet(),best=null;dl.forEach(function(n){var e=l[n];if(e&&e.d&&e.d.f&&e.d.f.pid==pid&&(!best||e.t>l[best].t))best=n});if(!best)return"";
+  if(baseClean()||PRE){applyD(JSON.parse(JSON.stringify(l[best].d)));baseSet();plRender(best);return" · ✔ proiectul deschis a fost actualizat cu datele din Drive („"+best+"”)"}
+  return" · ⚠ „"+best+"” are date noi în Drive, dar ai modificări nesalvate aici. Salvează sau apasă „Încarcă” după ce alegi proiectul."}catch(e){return""}}
 function gdAuto(){if(GD_OK&&gdOn()&&navigator.onLine)gdSync()}
 function gdSync(manual){if(GD.busy)return Promise.resolve();
  if(!navigator.onLine){gdMsg("Fără internet – se sincronizează când revii online.");return Promise.resolve()}
- GD.busy=true;gdMsg("Se sincronizează…");var cnt=0,l,sy,rem={};
+ GD.busy=true;gdPre();gdMsg("Se sincronizează…");var cnt=0,l,sy,rem={},dl=[],cur="";
  function done(m){GD.busy=false;gdMsg(m);plRender()}
  return gdToken().then(gdFolder).then(function(){return gdApi("https://www.googleapis.com/drive/v3/files?pageSize=1000&fields=files(id,name,modifiedTime)&q="+encodeURIComponent("'"+GD.fid+"' in parents and trashed=false"))}).then(function(r){return r.json()}).then(function(j){
   (j.files||[]).forEach(function(f){rem[f.name.replace(/\.json$/,"")]=f});l=libGet();sy=syGet();
   var names={};Object.keys(l).concat(Object.keys(rem),Object.keys(sy)).forEach(function(n){names[n]=1});
   function fin(){libSet(l);sySet(sy)}
   function up(n,L,rid){return gdPut(n,{app:"schema-fv-suntek",v:1,name:n,t:L.t,d:L.d},rid).then(function(m){sy[n]={rid:m.id,t:L.t,rm:m.modifiedTime};cnt++;fin()})}
-  function down(n,R){return gdGet(R.id).then(function(o){l[n]={t:o.t||Date.parse(R.modifiedTime),d:o.d};sy[n]={rid:R.id,t:l[n].t,rm:R.modifiedTime};cnt++;fin()})}
+  function down(n,R){return gdGet(R.id).then(function(o){l[n]={t:o.t||Date.parse(R.modifiedTime),d:o.d};sy[n]={rid:R.id,t:l[n].t,rm:R.modifiedTime};cnt++;dl.push(n);fin()})}
   function one(n){var L=l[n],R=rem[n],S=sy[n];
    if(S&&S.del){delete sy[n];fin();return R?gdApi("https://www.googleapis.com/drive/v3/files/"+R.id,{method:"DELETE"}).then(function(){cnt++}):Promise.resolve()}
    if(L&&!R)return up(n,L);
@@ -1200,12 +1208,13 @@ function gdSync(manual){if(GD.busy)return Promise.resolve();
    return gdGet(R.id).then(function(o){
     if(o.t===L.t){sy[n]={rid:R.id,t:L.t,rm:R.modifiedTime};fin();return}
     var cn=n+" (copie locală "+new Date().toLocaleDateString("ro-RO")+")";l[cn]={t:Date.now(),d:L.d};
-    l[n]={t:o.t||Date.parse(R.modifiedTime),d:o.d};sy[n]={rid:R.id,t:l[n].t,rm:R.modifiedTime};cnt++;fin();gdMsg("⚠ Conflict la „"+n+"”: am păstrat ambele versiuni.")})}
+    l[n]={t:o.t||Date.parse(R.modifiedTime),d:o.d};sy[n]={rid:R.id,t:l[n].t,rm:R.modifiedTime};cnt++;dl.push(n);fin();gdMsg("⚠ Conflict la „"+n+"”: am păstrat ambele versiuni.")})}
   var p=Promise.resolve();Object.keys(names).forEach(function(n){p=p.then(function(){return one(n)})});return p}).then(function(){
   try{localStorage.setItem("schemaFV2_gdlast",String(Date.now()))}catch(e){}
+  cur=gdCur(dl);
   var m0=document.getElementById("gdmsg").textContent;return(gfOn()?gdSyncFiles(manual):Promise.resolve(null)).then(function(fi){var m=m0;
    var ft=fi?((fi.up||fi.down||fi.del?" · fișiere: "+(fi.up?fi.up+" urcate ":"")+(fi.down?fi.down+" aduse ":"")+(fi.del?fi.del+" șterse":""):"")+(fi.err?" · ⚠ "+fi.err+" erori"+(fi.em?" ("+fi.em+")":""):"")+(fi.skipped?" · "+fi.skipped:"")):"";
-   done(/Conflict/.test(m)?m+ft:"☁ Sincronizat la "+new Date().toLocaleTimeString("ro-RO",{hour:"2-digit",minute:"2-digit"})+(cnt?" ("+cnt+" modificări)":"")+ft)})}).catch(function(e){done("Eroare sincronizare: "+e.message)})}
+   ft+=cur;done(/Conflict/.test(m)?m+ft:"☁ Sincronizat la "+new Date().toLocaleTimeString("ro-RO",{hour:"2-digit",minute:"2-digit"})+(cnt?" ("+cnt+" modificări)":"")+ft)})}).catch(function(e){done("Eroare sincronizare: "+e.message)})}
 /* ===== Sincronizare fișiere (acte, poze, planuri, semnături, ștampile) în Drive ===== */
 GD.FF="Schema FV - fisiere";GD.fid2=null;
 function gfOn(){try{return localStorage.getItem("schemaFV2_gdf")!="0"}catch(e){return true}}
