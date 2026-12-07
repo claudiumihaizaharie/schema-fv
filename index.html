@@ -68,7 +68,7 @@ textarea{width:100%;height:120px;margin-top:8px;display:none;background:var(--bg
 </style>
 </head>
 <body>
-<div class="proj" id="proj"><b>Proiecte:</b><select id="plist"></select><button data-p="load">Încarcă</button><button data-p="save">💾 Salvează proiect</button><button data-p="new">Proiect nou</button><button data-p="del">Șterge</button><button data-p="exp">⬇ Export JSON</button><button data-p="imp">⬆ Import JSON</button><input type="file" id="pfile" accept=".json,application/json" style="display:none"><button data-p="gd" id="gdbtn" style="display:none">☁ Conectează Google Drive</button><button data-p="upd" id="updbtn" title="Șterge memoria aplicației și încarcă ultima versiune (proiectele rămân)">↻ Actualizează aplicația</button><span class="pm" id="vlab">v54</span><span class="pm" id="pmsg"></span><span class="pm" id="gdmsg"></span><span class="pm" id="gfopt" style="display:none"><label><input type="checkbox" id="gfchk"> 📎 sincronizează și fișierele</label> · date mobile: <select id="gfcell"><option value="ask">întreabă</option><option value="yes">permite</option><option value="no">doar Wi-Fi</option></select></span></div>
+<div class="proj" id="proj"><b>Proiecte:</b><select id="plist"></select><button data-p="load">Încarcă</button><button data-p="save">💾 Salvează proiect</button><button data-p="new">Proiect nou</button><button data-p="del">Șterge</button><button data-p="exp">⬇ Export JSON</button><button data-p="imp">⬆ Import JSON</button><input type="file" id="pfile" accept=".json,application/json" style="display:none"><button data-p="gd" id="gdbtn" style="display:none">☁ Conectează Google Drive</button><button data-p="upd" id="updbtn" title="Șterge memoria aplicației și încarcă ultima versiune (proiectele rămân)">↻ Actualizează aplicația</button><button data-p="diag">🔍 Diagnostic</button><span class="pm" id="vlab">v55</span><span class="pm" id="pmsg"></span><span class="pm" id="gdmsg"></span><span class="pm" id="gfopt" style="display:none"><label><input type="checkbox" id="gfchk"> 📎 sincronizează și fișierele</label> · date mobile: <select id="gfcell"><option value="ask">întreabă</option><option value="yes">permite</option><option value="no">doar Wi-Fi</option></select></span></div>
 <div class="pwarn" id="pwarn" style="display:none"></div>
 <div class="vsw" id="vsw"><button data-v="s" class="on">📐 Schemă monofilară</button><button data-v="d">📄 Documente dosar (autocompletare)</button></div>
 <div class="tabs" id="tabs"></div>
@@ -441,11 +441,11 @@ function baseClean(){try{return localStorage.getItem("schemaFV2_base")===dHash()
 document.addEventListener("click",function(e){var b=e.target.closest("[data-p]");if(!b)return;var a=b.dataset.p,l=libGet(),n=$("plist").value;
  if(a=="save"){var nm=pName();if(l[nm]&&!confirm("Proiectul \""+nm+"\" există deja. Îl înlocuiesc cu versiunea curentă?"))return;l[nm]={t:Date.now(),d:JSON.parse(JSON.stringify(D))};libSet(l);baseSet();plRender(nm);pMsg("Salvat: "+nm);gdAuto()}
  else if(a=="load"){if(!l[n]){pMsg("Alege un proiect.");return}if(!confirm("Încarc \""+n+"\"? Ce ai completat acum și nu ai salvat se pierde."))return;applyD(JSON.parse(JSON.stringify(l[n].d)));baseSet();pMsg("Încărcat: "+n)}
- else if(a=="del"){if(!l[n])return;if(!confirm("Ștergi definitiv \""+n+"\" din lista salvată?"))return;delete l[n];libSet(l);gdTomb(n);plRender();pMsg("Șters.");gdAuto()}
+ else if(a=="del"){if(!l[n])return;if(!confirm("Ștergi definitiv \""+n+"\"? Se șterge și din Google Drive și de pe celelalte dispozitive la următoarea sincronizare."))return;delete l[n];libSet(l);gdTomb(n);plRender();pMsg("Șters.");gdAuto()}
  else if(a=="new"){if(!confirm("Pornesc un proiect nou, gol? Salvează întâi proiectul curent dacă vrei să-l păstrezi."))return;applyD(JSON.parse(JSON.stringify(DEF)))}
  else if(a=="exp"){var cur_=JSON.parse(JSON.stringify(l));cur_[pName()+" (curent)"]={t:Date.now(),d:D};var o={app:"schema-fv-suntek",v:1,projects:cur_};
   var bl=new Blob([JSON.stringify(o,null,1)],{type:"application/json"}),u=URL.createObjectURL(bl),x=document.createElement("a");x.href=u;x.download="proiecte-schema-fv-"+new Date().toISOString().slice(0,10)+".json";document.body.appendChild(x);x.click();setTimeout(function(){URL.revokeObjectURL(u);x.remove()},500);try{localStorage.setItem(EXPK,Date.now())}catch(e){}pWarn();pMsg("Export făcut (proiecte salvate + cel curent).")}
- else if(a=="imp")$("pfile").click();else if(a=="gd")gdClick();else if(a=="upd")appUpd()});
+ else if(a=="imp")$("pfile").click();else if(a=="gd")gdClick();else if(a=="upd")appUpd();else if(a=="diag")gdDiag()});
 $("pfile").addEventListener("change",function(){var fl=this.files[0];if(!fl)return;var r=new FileReader();r.onload=function(){try{var o=JSON.parse(r.result);if(!o.projects)throw 0;var l=libGet(),c=0;Object.keys(o.projects).forEach(function(k){var nm=k.replace(/ \(curent\)$/,"");l[nm]=o.projects[k];c++});libSet(l);plRender();pMsg("Importate "+c+" proiecte. Alege unul și apasă Încarcă.")}catch(er){pMsg("Fișier JSON invalid.")}};r.readAsText(fl);this.value=""});
 plRender();
 /* ===== DOSAR: documente autocompletate ===== */
@@ -1191,14 +1191,14 @@ function gdSync(manual){if(GD.busy)return Promise.resolve();
  GD.busy=true;gdPre();gdMsg("Se sincronizează…");var cnt=0,l,sy,rem={},dl=[],cur="";
  function done(m){GD.busy=false;gdMsg(m);plRender()}
  return gdToken().then(gdFolder).then(function(){return gdApi("https://www.googleapis.com/drive/v3/files?pageSize=1000&fields=files(id,name,modifiedTime)&q="+encodeURIComponent("'"+GD.fid+"' in parents and trashed=false"))}).then(function(r){return r.json()}).then(function(j){
-  (j.files||[]).forEach(function(f){rem[f.name.replace(/\.json$/,"")]=f});l=libGet();sy=syGet();
+  (j.files||[]).forEach(function(f){rem[f.name.replace(/\.json$/,"")]=f});l=libGet();sy=syGet();try{if(localStorage.getItem("schemaFV2_gdpfid")!==GD.fid){sy={};sySet(sy);localStorage.setItem("schemaFV2_gdpfid",GD.fid)}}catch(e){}
   var names={};Object.keys(l).concat(Object.keys(rem),Object.keys(sy)).forEach(function(n){names[n]=1});
   function fin(){libSet(l);sySet(sy)}
   function up(n,L,rid){return gdPut(n,{app:"schema-fv-suntek",v:1,name:n,t:L.t,d:L.d},rid).then(function(m){sy[n]={rid:m.id,t:L.t,rm:m.modifiedTime};cnt++;fin()})}
   function down(n,R){return gdGet(R.id).then(function(o){l[n]={t:o.t||Date.parse(R.modifiedTime),d:o.d};sy[n]={rid:R.id,t:l[n].t,rm:R.modifiedTime};cnt++;dl.push(n);fin()})}
   function one(n){var L=l[n],R=rem[n],S=sy[n];
    if(S&&S.del){delete sy[n];fin();return R?gdApi("https://www.googleapis.com/drive/v3/files/"+R.id,{method:"DELETE"}).then(function(){cnt++}):Promise.resolve()}
-   if(L&&!R)return up(n,L);
+   if(L&&!R){if(S&&!S.del&&S.t===L.t){delete l[n];delete sy[n];cnt++;fin();return Promise.resolve()}return up(n,L)}
    if(!L&&R)return down(n,R);
    if(!L&&!R){delete sy[n];fin();return Promise.resolve()}
    var lc=!S||S.t!==L.t,rc=!S||S.rm!==R.modifiedTime;
@@ -1268,6 +1268,16 @@ function gdSyncFiles(manual){var info={up:0,down:0,del:0,err:0,skipped:"",em:""}
    return st.catch(function(e){info.err++;if(!info.em)info.em=String(e.message||e).slice(0,110);if(/401|403/.test(e.message))throw e})})});
   return p}).then(function(){if(info.down||info.del){try{renderDForm();drawDocs()}catch(e){}}return info})}
 gfInit();
+function gdDiag(){var L=[],l=libGet(),pf={};ALLF.forEach(function(r){pf[r.pid]=(pf[r.pid]||0)+1});
+ L.push("Versiune: "+($("vlab")?$("vlab").textContent:"?")+" · online: "+navigator.onLine+" · Drive conectat: "+(GD.tok?"da":"nu")+" · fișiere în sync: "+(gfOn()?"da":"NU")+" · date mobile: "+gfPol());
+ L.push("Proiect deschis: pid="+(D.f.pid||"(fără)")+" · ben="+(D.f.ben||"-")+" · CNP="+(D.f.bRepCnp||D.f.bCnp||"-")+" · fișiere locale la acest proiect: "+(pf[D.f.pid]||0));
+ L.push("— Proiecte salvate local ("+Object.keys(l).length+"):");
+ Object.keys(l).forEach(function(n){var d=l[n].d||{},f=d.f||{};L.push("• "+n+" | "+new Date(l[n].t).toLocaleString("ro-RO")+" | pid="+(f.pid||"-")+" | ben="+(f.ben||"-")+" | CNP="+(f.bRepCnp||f.bCnp||"-")+" | fișiere locale: "+(pf[f.pid]||0))});
+ L.push("— Fișiere locale: "+ALLF.length+" în total");ALLF.forEach(function(r){L.push("  · "+r.pid+" / "+r.cat+" / "+(r.name||r.id)+" | ~"+(gfSize(r)/1048576).toFixed(2)+" MB | m="+(r.m?"da":"nu"))});
+ var sy=syGet(),sf=sfGet();L.push("Stare sync: proiecte urmărite "+Object.keys(sy).length+", fișiere urmărite "+Object.keys(sf).length);
+ var show=function(){var ov=document.createElement("div");ov.style.cssText="position:fixed;inset:0;background:#fff;z-index:99999;overflow:auto;padding:10px;font:12px/1.4 monospace;white-space:pre-wrap";ov.textContent=L.join("\n");var b=document.createElement("button");b.textContent="✖ Închide";b.style.cssText="position:sticky;top:0;display:block;margin-bottom:8px;padding:8px";b.onclick=function(){ov.remove()};ov.insertBefore(b,ov.firstChild);document.body.appendChild(ov)};
+ if(!GD.tok||!navigator.onLine){L.push("(Drive neconectat acum – apasă întâi Sincronizează)");show();return}
+ gdFolder().then(function(){return gdApi("https://www.googleapis.com/drive/v3/files?pageSize=1000&fields=files(id,name,modifiedTime,size)&q="+encodeURIComponent("'"+GD.fid+"' in parents and trashed=false"))}).then(function(r){return r.json()}).then(function(j){L.push("— În Drive, folderul proiecte ("+(j.files||[]).length+"):");(j.files||[]).forEach(function(f){L.push("  · "+f.name+" | "+f.size+" B | "+f.modifiedTime)});return gfFolder()}).then(gfList).then(function(l2){L.push("— În Drive, folderul fișiere ("+l2.length+"):");l2.forEach(function(f){L.push("  · "+f.name+" | "+(f.size/1048576).toFixed(2)+" MB")});show()}).catch(function(e){L.push("Eroare Drive: "+e.message);show()})}
 function appUpd(){if(!confirm("Se reîncarcă aplicația cu ultima versiune. Proiectele și fișierele tale rămân. Continui?"))return;
  var done=function(){location.reload()};
  Promise.resolve().then(function(){return navigator.serviceWorker?navigator.serviceWorker.getRegistrations().then(function(r){return Promise.all(r.map(function(x){return x.unregister()}))}):0}).then(function(){return window.caches?caches.keys().then(function(k){return Promise.all(k.map(function(x){return caches.delete(x)}))}):0}).then(done,done)}
